@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "file-browser",
   "name": "Files",
-  "version": "1.4.1",
+  "version": "1.7.0",
   "description": "Browse all your drives (server, Google Drive, kDrive, OneDrive, Dropbox, Koofr, Nextcloud, SFTP, S3 and 50+ via rclone) and attach files to your agent's next message.",
   "author": {
     "name": "Hicham ZIANE"

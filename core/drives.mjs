@@ -12,6 +12,7 @@ import { clean } from './util.mjs'
 import { registerProvider, resetProviders, setRefresher } from './providers.mjs'
 import { CONNECTORS, checkFolderRoots } from './sources.mjs'
 import { removeRemote, remoteExists, rcloneProvider } from './rclone.mjs'
+import { deleteIndex, indexStatus, withIndexSearch } from './indexes.mjs'
 
 export const DRIVES_FILE = () => path.join(process.env.FB_CONFIG_DIR || CONFIG_DIR, 'drives.json')
 
@@ -29,6 +30,15 @@ function defaultDrives() {
 }
 
 const ID_RE = /^[a-z][a-z0-9-]{1,30}$/
+// Réglages de l'index de recherche du drive (voir indexes.mjs) : seulement des valeurs connues.
+const INDEX_EVERY = ['hourly', '6h', 'daily', 'weekly']
+function normalizeIndex(x) {
+  if (!x || typeof x !== 'object') return undefined
+  const out = {}
+  if (typeof x.enabled === 'boolean') out.enabled = x.enabled
+  if (INDEX_EVERY.includes(x.every)) out.every = x.every
+  return Object.keys(out).length ? out : undefined
+}
 const ICON_RE = /^[a-z0-9-]{1,40}$/
 const COLOR_RE = /^#[0-9a-f]{6}$/i
 function checkIcon(icon) {
@@ -56,6 +66,8 @@ function normalize(d) {
     color: (() => { try { return checkColor(d.color) } catch { return null } })(),
     connector: d.connector, settings: {}, hidden: d.hidden === true,
   }
+  const index = normalizeIndex(d.index)
+  if (index) out.index = index
   if (d.connector === 'rclone') out.settings = { type: String(d.settings?.type || '').slice(0, 40) }
   if (d.connector === 'server-folder' && Array.isArray(d.settings?.roots)) out.settings = { roots: d.settings.roots.map(String).slice(0, 20) }
   if (d.connector === 'kdrive-api' && /^\d+$/.test(String(d.settings?.driveId ?? ''))) {
@@ -91,7 +103,7 @@ export function loadDrives(force = false) {
   loadedStamp = stamp
   resetProviders()
   for (const d of readDrives()) {
-    const p = CONNECTORS[d.connector].make(d)
+    const p = withIndexSearch(d, CONNECTORS[d.connector].make(d)) // recherche par l'index du drive, quelle que soit sa source
     registerProvider({ ...p, id: d.id, label: d.name, short: d.short || d.name, icon: d.icon, color: d.color, connector: d.connector, hidden: d.hidden })
   }
 }
@@ -111,7 +123,12 @@ export function newDriveId(name) {
 
 // Liste pour le panneau : réglages sans secret (aucun n'est gardé ici : ils sont dans rclone.conf).
 export function drivesView() {
-  return readDrives().map(d => ({ ...d, connectorLabel: CONNECTORS[d.connector].label }))
+  const cfg = loadConfig()
+  return readDrives().map(d => {
+    let index = null
+    try { index = indexStatus(cfg, d) } catch { /* état illisible : rien d'affiché */ }
+    return { ...d, connectorLabel: CONNECTORS[d.connector].label, index }
+  })
 }
 export const connectorsView = () => {
   const present = new Set(readDrives().map(d => d.id))
@@ -175,6 +192,7 @@ export async function updateDrive(id, patch = {}) {
   if (patch.icon !== undefined) d.icon = checkIcon(patch.icon)
   if (patch.color !== undefined) d.color = checkColor(patch.color)
   if (patch.hidden !== undefined) d.hidden = patch.hidden === true
+  if (patch.index !== undefined) d.index = normalizeIndex(patch.index)
   await writeDrives(list)
   return d
 }
@@ -193,6 +211,7 @@ export async function removeDrive(cfg, id, { confirm = false } = {}) {
   const d = list.find(x => x.id === id)
   if (!d) throw new FbError('not_found', 'Drive inconnu')
   if (list.length === 1) throw new FbError('bad_request', 'Il faut garder au moins un drive')
+  await deleteIndex(cfg, id).catch(() => {}) // son index de recherche part avec lui
   await writeDrives(list.filter(x => x.id !== id))
   if (d.connector === 'rclone') await removeRemote(cfg, id)
 }

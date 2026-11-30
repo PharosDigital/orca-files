@@ -1,7 +1,7 @@
 // Contrat entre le panneau (src/panel.tsx) et le worker (src/worker.ts), déclaré une seule fois.
 
 /** Version de ce plugin ; le serveur du VPS annonce celle qu'il livre (/plugin.zip). Garder égale au manifeste. */
-export const PLUGIN_VERSION = '1.4.1'
+export const PLUGIN_VERSION = '1.7.0'
 
 /** Identifiant d'une source : 'kdrive', 'vps', 'gdrive', 'rclone' ou tout fournisseur ajouté au serveur. */
 export type Source = string
@@ -55,6 +55,8 @@ export type Listing = {
   /** Google Drive : jeton de la page suivante, s'il y en a une. */
   next?: string | null
   query?: string
+  /** kDrive : résultats tirés de l'index local du serveur, avec la date de sa dernière mise à jour (ms). */
+  index?: { refreshedAt: number } | null
 }
 export type Preview = {
   name: string

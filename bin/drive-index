@@ -1,0 +1,5 @@
+#!/bin/sh
+# Index de recherche des drives : tous les drives indexés (bin/drive-index) ou le kDrive seul (bin/kdrive-index). Aide : --help
+BIN="$(readlink -f "$0")"
+export FB_INDEX_BIN="$BIN"
+exec node "$(dirname "$BIN")/../core/index-cli.mjs" "$@"

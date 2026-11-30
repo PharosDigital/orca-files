@@ -26,6 +26,7 @@ writeFileSync(path.join(folder, 'Nova', 'devis.md'), '# Devis Nova\n')
 process.env.FB_CONFIG_DIR = path.join(tmp, 'config')
 process.env.FB_STATE_DIR = path.join(tmp, 'state')
 process.env.FB_CACHE_DIR = path.join(tmp, 'cache')
+process.env.FB_INDEX_DIR = path.join(tmp, 'index') // jamais les index réels
 delete process.env.FB_PERSIST
 process.env.FB_LANG = 'fr' // textes remis aux agents vérifiés en français (l'anglais : test dédié)
 const fb = await import('../core/lib.mjs')
@@ -104,6 +105,21 @@ test('rclone : un drive WebDAV protégé, ajouté, parcouru, lu, joint et décri
 
   const found = await fb.searchSource(cfg, id, 'ARLO')
   assert.deepEqual(found.entries.map(x => x.ref).sort(), ['Clients/Arlo', 'Clients/Arlo/brief arlo.md'])
+  // Index de recherche : la recherche passe par lui dès qu'il existe (même forme de résultat).
+  assert.deepEqual([fb.drivesView().find(d => d.id === id).index.enabled, fb.drivesView().find(d => d.id === id).index.method], [true, 'exploration complète du drive à chaque mise à jour (rclone)']) // activé par défaut, comme tout drive
+  await fb.setIndex(cfg, id, { enabled: true, every: '6h' })
+  const built = await fb.refreshDrive(cfg, id)
+  assert.deepEqual([built.mode, built.files, built.dirs], ['full', 3, 2])
+  const viaIndex = await fb.searchSource(cfg, id, 'ARLO')
+  assert.ok(viaIndex.index)
+  assert.deepEqual(viaIndex.entries.map(x => [x.source, x.ref, x.kind, x.location, x.match]).sort(), [
+    [id, 'Clients/Arlo', 'dir', 'Studio Koofr › Clients', 'name'],
+    [id, 'Clients/Arlo/brief arlo.md', 'file', 'Studio Koofr › Clients › Arlo', 'name'],
+  ])
+  assert.deepEqual((await fb.searchSource(cfg, id, 'clients png')).entries.map(x => [x.ref, x.match, x.size]), [['Clients/logo.png', 'path', 3000]])
+  assert.deepEqual((await fb.search(cfg, id, 'Clients/Arlo', 'md')).entries.map(x => x.ref), ['Clients/Arlo/brief arlo.md'])
+  await fb.setIndex(cfg, id, { enabled: false })
+  assert.equal(fb.drivesView().find(d => d.id === id).index.exists, false)
   const pv = await fb.preview(cfg, id, 'Clients/Arlo/brief arlo.md')
   assert.equal(pv.kind, 'markdown')
   assert.match(pv.text, /Campagne printemps/)

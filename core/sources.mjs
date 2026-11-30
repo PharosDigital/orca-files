@@ -13,7 +13,7 @@ import path from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { CONFIG_DIR, FbError, STATE_DIR, CACHE_DIR } from './config.mjs'
 import { listVps, searchVps, recentVps, infoVps, vpsRoots, resolveVps } from './vps.mjs'
-import { listKdrive, searchKdrive, recentKdrive, infoKdrive, kdriveDownload, kdriveId, kdriveThumb, getShareLink, createShareLink } from './kdrive.mjs'
+import { kdriveDriveCfg, listKdrive, searchKdrive, recentKdrive, infoKdrive, kdriveDownload, kdriveId, kdriveThumb, getShareLink, createShareLink } from './kdrive.mjs'
 import { listGdrive, searchGdrive, recentGdrive, infoGdrive, gdriveThumb, ACC_RE, GD_ID_RE } from './gdrive.mjs'
 import { rcloneProvider } from './rclone.mjs'
 
@@ -35,10 +35,7 @@ function slice(stream, start, end) {
 }
 
 // Réglages propres au drive (assistant) par-dessus ceux de config.json.
-const kdriveCfg = (drive, cfg) => (drive.settings?.driveId
-  ? { ...cfg, driveId: drive.settings.driveId, kdriveRoot: Number(drive.settings.rootId || 1), kdriveRootName: drive.settings.rootName || drive.name }
-  : cfg)
-const kdriveApi = drive => withCfg(c => kdriveCfg(drive, c), {
+const kdriveApi = drive => withCfg(c => kdriveDriveCfg(drive, c), {
   caps: { bytes: true, search: 'content', recent: true, thumbnail: true, share: true, editor: false },
   list: (cfg, where, _page, opts) => listKdrive(cfg, where, opts),
   info: (cfg, ref) => infoKdrive(cfg, ref),

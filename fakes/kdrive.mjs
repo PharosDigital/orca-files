@@ -24,7 +24,7 @@ const publicFields = n => {
   return out
 }
 
-export function startFakeKdrive({ tree, rootPath = '/Private/Démo', driveId = '1234567', token = 'jeton-de-test', favorites = [], recents = [], host = '127.0.0.1', port = 0 } = {}) {
+export function startFakeKdrive({ tree, rootPath = '/Private/Démo', driveId = '1234567', token = 'jeton-de-test', favorites = [], recents = [], activities = [], host = '127.0.0.1', port = 0 } = {}) {
   const byId = indexTree(tree, rootPath)
   const links = new Map()
   const send = (res, status, body, type = 'application/json') => {
@@ -53,6 +53,19 @@ export function startFakeKdrive({ tree, rootPath = '/Private/Démo', driveId = '
       const dir = Number(url.searchParams.get('directory_id') || 1)
       const hits = [...byId.values()].filter(n => n.id !== tree.id && under(dir, n) && (n.name.toLowerCase().includes(q) || String(n.content || '').toLowerCase().includes(q)))
       return paged(res, hits, url)
+    }
+    if (req.method === 'GET' && rest === 'activities') { // activité du drive (mise à jour de l'index), la plus ancienne d'abord
+      const from = Number(url.searchParams.get('from_date') || 0)
+      const limit = Math.min(Number(url.searchParams.get('limit') || 10), 1000)
+      const start = Number(url.searchParams.get('cursor') || 0)
+      const acts = activities.filter(a => a.created_at >= from)
+      const more = start + limit < acts.length
+      return ok(res, acts.slice(start, start + limit), { has_more: more, cursor: more ? String(start + limit) : null })
+    }
+    if ((r = rest.match(/^files\/(\d+)\/count$/)) && req.method === 'GET') {
+      const id = Number(r[1])
+      const all = [...byId.values()].filter(n => n.id !== tree.id && (id === 1 || under(id, n)))
+      return ok(res, { count: all.length, files: all.filter(n => n.type === 'file').length, directories: all.filter(n => n.type === 'dir').length })
     }
     if (req.method === 'GET' && rest === 'files/recents') return paged(res, recents.map(id => byId.get(id)).filter(Boolean), url)
     if (req.method === 'GET' && rest === 'files/favorites') return paged(res, favorites.map(id => byId.get(id)).filter(Boolean), url)
@@ -92,6 +105,6 @@ export function startFakeKdrive({ tree, rootPath = '/Private/Démo', driveId = '
   })
   return new Promise(resolve => server.listen(port, host, () => {
     const { port: p } = server.address()
-    resolve({ url: `http://${host}:${p}`, links, close: () => new Promise(done => server.close(done)) })
+    resolve({ url: `http://${host}:${p}`, links, byId, activities, close: () => new Promise(done => server.close(done)) })
   }))
 }

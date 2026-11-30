@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Fausse CLI Executor (Google Drive), pour les tests et le mode démo.
 // Données : le fichier JSON nommé par FB_FAKE_GDRIVE, de la forme
-//   { accounts: [{ id, email }], files: { <accountId>: [{ id, name, mimeType, parents, size?, modifiedTime?, shared?, text? }] } }
+//   { accounts: [{ id, email }], files: { <accountId>: [{ id, name, mimeType, parents, size?, modifiedTime?, shared?, text?, trashed? }] },
+//     changes?: { <accountId>: [{ fileId, removed? }] },  journal de la Changes API (le jeton est la position dans le journal)
+//     paused?: true }                                      tout appel est mis en pause (approbation demandée)
 // Répond comme la vraie CLI aux trois usages du noyau : `search`, `call --input` et `mcp` (JSON-RPC sur stdio).
 import { readFileSync } from 'node:fs'
 import readline from 'node:readline'
@@ -21,6 +23,7 @@ function list(accountId, q) {
   let m
   if ((m = /^'([^']+)' in parents and trashed = false$/.exec(q))) return files.filter(f => (f.parents || ['root']).includes(m[1]))
   if (q === 'sharedWithMe = true and trashed = false') return files.filter(f => f.shared)
+  if (q === 'trashed = false') return files // exploration complète (index)
   if ((m = /^name contains '((?:[^'\\]|\\.)*)' and trashed = false$/.exec(q))) {
     const needle = m[1].replace(/\\(.)/g, '$1').toLowerCase()
     return files.filter(f => f.name.toLowerCase().includes(needle))
@@ -46,6 +49,24 @@ function run(call) {
     const page = all.slice(start, start + size)
     return { files: page.map(f => view(f, accountId)), ...(start + size < all.length ? { nextPageToken: String(start + size) } : {}) }
   }
+  if (path === 'tools.google.api.drive.changes.driveChangesGetStartPageToken') {
+    return { kind: 'drive#startPageToken', startPageToken: String((data.changes?.[input.accountId] || []).length) }
+  }
+  if (path === 'tools.google.api.drive.changes.driveChangesList') {
+    const { accountId } = input
+    const query = input.input.query
+    const log = data.changes?.[accountId] || []
+    const start = Number(query.pageToken)
+    if (!Number.isInteger(start) || start > log.length) throw new Error('Invalid pageToken')
+    const size = Math.min(Number(query.pageSize || 100), 1000)
+    const page = log.slice(start, start + size).map(c => {
+      const f = filesOf(accountId).find(x => x.id === c.fileId)
+      return { kind: 'drive#change', changeType: 'file', fileId: c.fileId, removed: Boolean(c.removed || !f), ...(f && !c.removed ? { file: { ...view(f, accountId), trashed: Boolean(f.trashed) } } : {}) }
+    })
+    return start + size < log.length ? { changes: page, nextPageToken: String(start + size) } : { changes: page, newStartPageToken: String(log.length) }
+  }
+  if (path === 'tools.google.api.drive.drives.driveDrivesList') return { kind: 'drive#driveList', drives: [] }
+  if (path === 'tools.google.api.drive.files.driveFilesGet' && input.input.path.fileId === 'root') return { id: 'root', name: 'Mon Drive', parents: [] }
   if (path === 'tools.google.api.drive.files.driveFilesGet') {
     const { accountId } = input
     const f = filesOf(accountId).find(x => x.id === input.input.path.fileId)
@@ -71,6 +92,7 @@ function run(call) {
 }
 
 function execute(calls) {
+  if (data.paused) return { paused: true, approvalUrl: 'https://executor.example/approve/1' }
   return { execution: { ok: true, value: calls.map(c => { try { return { ok: true, value: run(c) } } catch (e) { return { ok: false, error: { message: e.message } } } }) } }
 }
 

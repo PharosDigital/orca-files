@@ -53,6 +53,7 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .icon-btn { flex: none; width: 28px; height: 28px; display: inline-grid; place-items: center; border: 0; border-radius: 6px; background: none; color: var(--muted-fg); }
 .icon-btn:hover { background: var(--accent); color: var(--accent-fg); }
 .icon-btn:disabled { opacity: .35; cursor: default; background: none; }
+.icon-btn.on { color: var(--ok); }
 .menu-wrap { position: relative; flex: none; }
 .menu { position: absolute; right: 0; top: 32px; z-index: 20; min-width: 190px; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--orca-popover, var(--card)); color: var(--orca-popover-foreground, var(--fg)); box-shadow: 0 10px 30px rgba(0,0,0,.25); }
 .menu h6 { margin: 6px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted-fg); }
@@ -87,6 +88,7 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 
 .section { padding: 10px 10px 2px; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted-fg); display: flex; align-items: center; gap: 6px; }
 .section .badge { font-weight: 600; background: var(--muted); border-radius: 10px; padding: 0 6px; letter-spacing: 0; }
+.note.warn { color: var(--warn); }
 .note { padding: 6px 12px; color: var(--muted-fg); font-size: 12px; }
 .empty { padding: 40px 20px; text-align: center; color: var(--muted-fg); display: grid; gap: 6px; justify-items: center; }
 .empty svg { width: 28px; height: 28px; opacity: .6; }

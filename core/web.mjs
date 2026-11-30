@@ -188,6 +188,13 @@ async function driveOp(body) {
     case 'update': return { drive: await fb.updateDrive(id, body.patch ?? {}), drives: fb.drivesView() }
     case 'reorder': await fb.reorderDrives(body.ids); return { drives: fb.drivesView() }
     case 'remove': await fb.removeDrive(cfg, id, { confirm: body.confirm === true }); return { drives: fb.drivesView() }
+    // Index de recherche du drive : activer (premier passage lancé tout de suite), fréquence, désactiver (efface).
+    case 'index-set': {
+      const st = await fb.setIndex(cfg, id, { enabled: typeof body.enabled === 'boolean' ? body.enabled : undefined, every: body.every })
+      if (st.enabled && !st.exists && !st.running) fb.startRefresh(cfg, id)
+      return { drives: fb.drivesView() }
+    }
+    case 'index-refresh': fb.startRefresh(cfg, id, { full: body.full === true }); return { drives: fb.drivesView() }
     default: throw new fb.FbError('bad_request', 'Opération inconnue')
   }
 }

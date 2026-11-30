@@ -74,13 +74,17 @@ export function warmGdrive(cfg) { // lancé au démarrage du panneau : le premie
 }
 
 // Plusieurs appels en un seul envoi : ils partent ensemble, les réponses reviennent dans l'ordre.
-async function executorCalls(cfg, calls) {
+export async function executorCalls(cfg, calls) {
   let out = null
   if (process.env.FB_PERSIST === '1' && existsSync(cfg.executorBin)) {
     try { out = await executorLink(cfg).call(calls) }
     catch { if (link) { link.child.kill(); link = null } } // repli sur la CLI ci-dessous
   }
   if (!out) out = await executor(cfg, ['call', '--input', JSON.stringify(calls)])
+  // Appel mis en pause par Executor (approbation de la personne demandée) : on s'arrête, sans relancer en boucle.
+  if (!out?.execution && /approvalUrl|"paused"|"pending"/.test(JSON.stringify(out ?? null))) {
+    throw new FbError('approval_required', 'Google Drive : Executor demande une approbation pour cet appel. L\'approuver dans Executor, puis relancer.')
+  }
   const results = out?.execution?.value
   if (!out?.execution?.ok || !Array.isArray(results)) throw new FbError('gdrive_error', 'Google Drive : réponse inattendue d\'Executor')
   return results.map(r => {

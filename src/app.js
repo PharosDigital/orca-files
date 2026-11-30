@@ -324,7 +324,7 @@ async function runSearch() {
     if (seq !== searchSeq) return
     S.results = r.groups
       ? { scope, entries: r.groups.flatMap(g => g.entries), errors: r.groups.filter(g => g.error).map(g => t('{source} : {error}', { source: SOURCE_NAME[g.source], error: g.error.message })), query: q }
-      : { scope, entries: r.entries, errors: [], query: q, truncated: r.truncated }
+      : { scope, entries: r.entries, errors: [], query: q, truncated: r.truncated, index: r.index ?? null }
   } catch (err) { if (seq === searchSeq) S.searchError = message(err) }
   finally { if (seq === searchSeq) { S.searching = false; render() } }
 }
@@ -963,6 +963,8 @@ function searchView() {
   }
   out.push(h('div', { class: 'rows', role: 'listbox', 'aria-label': t('Résultats') }, entries.map((e, i) => rowEl(e, { showSource: r.scope === 'all', index: i }))))
   if (r.truncated) out.push(h('div', { class: 'note' }, t('Premiers résultats seulement : précisez la recherche.')))
+  // Résultats tirés de l'index du drive sur le serveur (noms et chemins, plus récents d'abord).
+  if (r.index?.refreshedAt) out.push(h('div', { class: 'note' }, t('Index du serveur, mis à jour {ago}.', { ago: ago(r.index.refreshedAt) })))
   if (r.scope !== 'all') out.push(h('div', { class: 'note' }, h('button', { class: 'btn small ghost', onclick: () => { S.scope = 'all'; renderTop(); runSearch() } }, icon('search'), t('Chercher aussi dans les autres sources'))))
   return out
 }

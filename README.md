@@ -61,6 +61,27 @@ briefs by hand.
 The server never listens on all interfaces: only on `127.0.0.1` and your Tailscale address. HTTPS is used
 only if you already serve the port with `tailscale serve` (never Funnel) or set `web.publicUrl`.
 
+## Universal search index (versions 1.5 to 1.7)
+
+kDrive's search also matches file contents and returns results oldest first, so "kbis" surfaces invoices
+before the actual Kbis. The server keeps, for every drive whatever its source, a list of its files (names,
+paths, sizes, dates; never contents or credentials) and searches it: names first, then paths, accent- and
+case-insensitive, newest first, with a few French synonyms. Without an index, or when it is off, too old or
+finds nothing, search runs live.
+
+Every source has an indexer behind a common interface: kDrive (activity feed), Google Drive (Changes API,
+all linked accounts), rclone (`lsjson -R`), server folders (file walk), and a common folder-by-folder walker
+through `list()` for any other source, including connectors added later. Same settings for every drive in
+the panel (Drives tab, magnifier): on (default) / off (deletes the index), update every hour, 6 hours, day
+(default) or week, update or rebuild now. A systemd user timer (`file-browser-index.timer`) checks hourly.
+
+```sh
+~/.local/share/file-browser/bin/drive-index search "kbis"                  # all drives at once
+~/.local/share/file-browser/bin/drive-index search "kbis" --latest --json
+~/.local/share/file-browser/bin/kdrive-index search "kbis" --latest --json # kDrive only
+~/.local/share/file-browser/bin/drive-index status
+```
+
 ## Install
 
 On the machine where your agents run (Linux, Node 20+):

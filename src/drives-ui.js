@@ -1,7 +1,8 @@
 // Drives : liste (ordre, masquer, modifier, retirer), assistant d'ajout (service, connexion, connexion par compte,
 // apparence) et choix de l'icône (logo du service ou icône générique, couleur).
 import { LOGOS } from './logos.js'
-import { t } from './i18n.js'
+import { locale, t } from './i18n.js'
+import { ago, size } from './model.js'
 
 // Icônes génériques en plus de celles du panneau (tracés type Lucide).
 export const EXTRA_ICONS = {
@@ -124,14 +125,14 @@ function forProvider(spec, value) {
 
 export function createDrivesUI(ctx) {
   const { h, icon, req, toast, message, openExternal, afterChange, rerender } = ctx
-  const D = { mode: 'list', drives: null, connectors: [], error: null, busy: false, confirm: null, catalog: null, wiz: null, edit: null }
+  const D = { mode: 'list', drives: null, connectors: [], error: null, busy: false, confirm: null, catalog: null, wiz: null, edit: null, ix: null }
 
   async function load() {
     try { const r = await req('fb.drives', undefined, 30000); D.drives = r.drives; D.connectors = r.connectors; D.error = null }
     catch (err) { D.error = message(err) }
     rerender()
   }
-  function open() { D.mode = 'list'; D.wiz = null; D.edit = null; D.confirm = null; load() }
+  function open() { D.mode = 'list'; D.wiz = null; D.edit = null; D.ix = null; D.confirm = null; load() }
 
   async function op(input, okText) {
     D.busy = true; rerender()
@@ -156,13 +157,14 @@ export function createDrivesUI(ctx) {
       return h('div', { class: `drive-row${d.hidden ? ' off' : ''}` },
         driveIcon(d.icon, d.color, { big: true }),
         h('div', { class: 'txt' }, h('div', { class: 'name' }, d.name, d.hidden ? h('span', { class: 'tag' }, t('masqué')) : null),
-          h('div', { class: 'meta' }, [d.connectorLabel ? t(d.connectorLabel) : null, d.settings?.type && d.connector === 'rclone' ? d.settings.type : null, d.settings?.roots?.join(', ')].filter(Boolean).join(' · '))),
+          h('div', { class: 'meta' }, [d.connectorLabel ? t(d.connectorLabel) : null, d.settings?.type && d.connector === 'rclone' ? d.settings.type : null, d.settings?.roots?.join(', '), indexBrief(d.index)].filter(Boolean).join(' · '))),
         h('div', { class: 'acts' },
           h('button', { class: 'icon-btn', title: t('Monter'), 'aria-label': t('Monter {name}', { name: d.name }), disabled: i === 0 || D.busy, onclick: () => move(i, -1) }, icon('up')),
           h('button', { class: 'icon-btn', title: t('Descendre'), 'aria-label': t('Descendre {name}', { name: d.name }), disabled: i === D.drives.length - 1 || D.busy, onclick: () => move(i, 1) }, icon('down')),
           h('button', { class: 'icon-btn', title: d.hidden ? t('Afficher l\'onglet') : t('Masquer l\'onglet'), 'aria-label': d.hidden ? t('Afficher {name}', { name: d.name }) : t('Masquer {name}', { name: d.name }), disabled: D.busy,
             onclick: async () => { await op({ op: 'update', id: d.id, patch: { hidden: !d.hidden } }).catch(() => {}); afterChange() } }, icon(d.hidden ? 'eye' : 'eyeoff')),
           h('button', { class: 'icon-btn', title: t('Nom et icône'), 'aria-label': t('Modifier {name}', { name: d.name }), onclick: () => startEdit(d) }, icon('pencil')),
+          d.index ? h('button', { class: `icon-btn${d.index.enabled ? ' on' : ''}`, title: t('Index de recherche'), 'aria-label': t('Index de recherche de {name}', { name: d.name }), onclick: () => openIndex(d) }, icon('search')) : null,
           h('button', { class: 'icon-btn danger', title: t('Retirer ce drive'), 'aria-label': t('Retirer {name}', { name: d.name }), disabled: D.busy, onclick: () => { D.confirm = d.id; rerender() } }, icon('trash'))),
         confirm ? h('div', { class: 'banner warn confirm' }, h('b', {}, t('Retirer « {name} » ?', { name: d.name })),
           h('span', {}, d.connector === 'rclone' ? t('L\'onglet et la connexion enregistrée disparaissent. Aucun fichier n\'est supprimé du service.') : t('L\'onglet disparaît. Aucun fichier n\'est supprimé.')),
@@ -460,14 +462,73 @@ export function createDrivesUI(ctx) {
     })
   }
 
+  // ---------- Index de recherche du drive ----------
+  // Réglable drive par drive : activé ou non, fréquence de mise à jour, mise à jour à la demande. Désactiver efface l'index.
+  const EVERY = [['hourly', 'Toutes les heures'], ['6h', 'Toutes les 6 heures'], ['daily', 'Une fois par jour'], ['weekly', 'Une fois par semaine']]
+  function indexBrief(ix) {
+    if (!ix?.available || !ix.enabled) return null
+    if (ix.running) return t('index en cours de mise à jour')
+    return ix.exists && ix.refreshedAt ? t('index mis à jour {ago}', { ago: ago(ix.refreshedAt) }) : t('index pas encore construit')
+  }
+  let poll = null
+  function openIndex(d) { D.mode = 'index'; D.ix = { id: d.id, confirmOff: false }; rerender(); watchIndex() }
+  // Pendant une mise à jour, l'état est relu toutes les 5 s (tant que la vue est ouverte).
+  function watchIndex() {
+    clearTimeout(poll)
+    const d = D.drives?.find(x => x.id === D.ix?.id)
+    if (D.mode === 'index' && d?.index?.running) poll = setTimeout(async () => { await load(); watchIndex() }, 5000)
+  }
+  async function indexOp(input, okText) {
+    try { await op({ ...input, id: D.ix.id }, okText) } catch { /* toast déjà affiché */ }
+    setTimeout(async () => { await load(); watchIndex() }, 1500) // la mise à jour démarre dans un processus à part
+  }
+  function indexView() {
+    const d = D.drives?.find(x => x.id === D.ix?.id)
+    if (!d) return listView()
+    const ix = d.index || {}
+    const out = [wizHead(t('Index de recherche : {name}', { name: d.name }), () => { clearTimeout(poll); open() })]
+    const body = []
+    body.push(h('div', { class: 'note' }, t('Le serveur garde la liste des fichiers du drive (noms, chemins, dates ; jamais leur contenu) pour chercher vite : noms d\'abord, puis chemins, sans accents, les plus récents en premier. Sans index, ou s\'il est trop ancien, la recherche se fait en direct dans le drive.')))
+    if (!ix.available) { body.push(h('div', { class: 'banner warn' }, h('span', {}, t('Drive non configuré : l\'index sera possible une fois le drive relié.')))); return [...out, h('div', { class: 'wiz' }, body)] }
+    body.push(h('div', { class: 'field' }, h('span', {}, t('Index')),
+      h('div', { class: 'seg' },
+        h('button', { class: ix.enabled ? 'on' : '', disabled: D.busy, onclick: () => { if (!ix.enabled) indexOp({ op: 'index-set', enabled: true }, t('Index activé : première construction lancée.')) } }, t('Activé')),
+        h('button', { class: ix.enabled ? '' : 'on', disabled: D.busy, onclick: () => { if (ix.enabled) { D.ix.confirmOff = true; rerender() } } }, t('Désactivé')))))
+    if (D.ix.confirmOff) {
+      body.push(h('div', { class: 'banner warn confirm' }, h('b', {}, t('Désactiver l\'index ?')),
+        h('span', {}, ix.exists ? t('L\'index ({size}) est effacé pour libérer la place. La recherche se fera en direct.', { size: size(ix.bytes) }) : t('La recherche se fera en direct.')),
+        h('div', { class: 'acts' },
+          h('button', { class: 'btn small danger', disabled: D.busy, onclick: () => { D.ix.confirmOff = false; indexOp({ op: 'index-set', enabled: false }, t('Index désactivé et effacé.')) } }, icon('trash'), t('Désactiver et effacer')),
+          h('button', { class: 'btn small ghost', onclick: () => { D.ix.confirmOff = false; rerender() } }, t('Annuler')))))
+    }
+    if (ix.enabled) {
+      body.push(h('div', { class: 'field' }, h('span', {}, t('Mise à jour automatique')),
+        h('div', { class: 'seg' }, EVERY.map(([k, label]) => h('button', { class: ix.every === k ? 'on' : '', disabled: D.busy,
+          onclick: () => { if (ix.every !== k) indexOp({ op: 'index-set', every: k }, t('Fréquence enregistrée.')) } }, t(label))))))
+      if (ix.blocked) body.push(h('div', { class: 'banner warn' }, h('span', {}, ix.blocked.message)))
+      const state = ix.running ? t('Mise à jour en cours…')
+        : !ix.exists ? t('Pas encore construit.')
+          : ix.error ? ix.error
+            : t('{files} fichiers, {dirs} dossiers · {size} · mis à jour {ago}', { files: (ix.stats?.files ?? 0).toLocaleString(locale()), dirs: (ix.stats?.dirs ?? 0).toLocaleString(locale()), size: size(ix.bytes), ago: ago(ix.refreshedAt) })
+      body.push(h('div', { class: `note${ix.exists && !ix.usable && !ix.running ? ' warn' : ''}` }, ix.running ? icon('spinner', 'spin') : null, state,
+        ix.exists && !ix.usable && !ix.running ? t(' (trop ancien : la recherche se fait en direct)') : ''))
+      if (ix.method) body.push(h('div', { class: 'note' }, t('Méthode : {m}.', { m: t(ix.method) })))
+      body.push(h('div', { class: 'acts' },
+        h('button', { class: 'btn small', disabled: D.busy || ix.running, onclick: () => indexOp({ op: 'index-refresh' }, t('Mise à jour lancée.')) }, icon('refresh'), t('Mettre à jour maintenant')),
+        h('button', { class: 'btn small ghost', disabled: D.busy || ix.running, title: t('Tout relire depuis le drive (plus long)'), onclick: () => indexOp({ op: 'index-refresh', full: true }, t('Reconstruction lancée.')) }, t('Tout reconstruire'))))
+    }
+    return [...out, h('div', { class: 'wiz' }, body)]
+  }
+
   let lastKey = ''
   function view() {
-    const key = `${D.mode}:${D.wiz?.step ?? ''}:${D.edit?.id ?? ''}`
+    const key = `${D.mode}:${D.wiz?.step ?? ''}:${D.edit?.id ?? D.ix?.id ?? ''}`
     if (key !== lastKey) { lastKey = key; queueMicrotask(() => { const m = document.getElementById('main'); if (m) m.scrollTop = 0 }) }
     return viewNow()
   }
   function viewNow() {
     if (D.mode === 'edit' && D.edit) return editView()
+    if (D.mode === 'index' && D.ix) return indexView()
     if (D.mode === 'wizard' && D.wiz) {
       return { service: serviceView, connect: connectView, question: questionView, folder: folderView, kdrive: kdriveView, look: lookView }[D.wiz.step]()
     }

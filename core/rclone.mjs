@@ -268,22 +268,31 @@ export function parsePath(ref) {
 }
 
 // Fournisseur pour un drive rclone : drive = { id, name, settings: { type } }.
+// Entrée du panneau d'après un élément de « rclone lsjson » (Path relatif à dir).
+export function rcloneEntry(drive, dir, x) {
+  const p = dir ? `${dir}/${x.Path}` : x.Path
+  const kind = x.IsDir ? 'dir' : 'file'
+  const mime = !x.IsDir && x.MimeType ? clean(String(x.MimeType).split(';')[0], 120) : undefined
+  const parent = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : ''
+  return {
+    source: drive.id, kind, name: clean(x.Name), ref: p,
+    size: kind === 'file' && x.Size >= 0 ? Number(x.Size) : undefined,
+    modified: x.ModTime ? Date.parse(x.ModTime) || undefined : undefined,
+    mime, type: fileType(x.Name, { kind, mime }),
+    location: parent ? `${drive.name} › ${parent.split('/').join(' › ')}` : drive.name,
+  }
+}
+
+// Tout le contenu d'un drive rclone, pour son index (peut être long : une heure au plus).
+export async function rcloneListAll(cfg, driveId) {
+  const out = await run(cfg, ['lsjson', '-R', '--fast-list', '--', `${remoteName(driveId)}:`], { timeout: 3600e3, maxBuffer: 1024 * 1024 * 1024 })
+  return parseJson(out)
+}
+
 export function rcloneProvider(drive) {
   const remote = remoteName(drive.id)
   const target = p => `${remote}:${p}`
-  const entryOf = (dir, x) => {
-    const p = dir ? `${dir}/${x.Path}` : x.Path
-    const kind = x.IsDir ? 'dir' : 'file'
-    const mime = !x.IsDir && x.MimeType ? clean(String(x.MimeType).split(';')[0], 120) : undefined
-    const parent = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : ''
-    return {
-      source: drive.id, kind, name: clean(x.Name), ref: p,
-      size: kind === 'file' && x.Size >= 0 ? Number(x.Size) : undefined,
-      modified: x.ModTime ? Date.parse(x.ModTime) || undefined : undefined,
-      mime, type: fileType(x.Name, { kind, mime }),
-      location: parent ? `${drive.name} › ${parent.split('/').join(' › ')}` : drive.name,
-    }
-  }
+  const entryOf = (dir, x) => rcloneEntry(drive, dir, x)
   async function list(cfg, where) {
     const dir = parsePath(where)
     const items = parseJson(await run(cfg, ['lsjson', '--', target(dir)], { timeout: 60000 }))

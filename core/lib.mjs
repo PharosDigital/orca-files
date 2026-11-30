@@ -18,6 +18,7 @@ export { warmGdrive, gdriveAccounts, listGdrive, searchGdrive, recentGdrive, inf
 export { preview } from './preview.mjs'
 export { localCopy, fetchToCache, prefetch, officeText } from './cache.mjs'
 export { importTarget } from './importing.mjs'
+export { indexStatus, setIndex, deleteIndex, refreshDrive, refreshDue, startRefresh, searchWithIndex, searchIndexes, withIndexSearch, indexerFor, GENERIC as GENERIC_INDEXER, SPECIFIC_INDEXERS, EVERY as INDEX_EVERY } from './indexes.mjs'
 export * from './selection.mjs'
 
 export function list(cfg, source, where, page, { fresh = false } = {}) {

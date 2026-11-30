@@ -41,12 +41,71 @@ Ce qu'Orca ne permet pas (à la date de cette version) : un plugin ne peut pas a
 le champ de saisie. Le panneau est une page HTML isolée sans accès au réseau : les fichiers de l'aperçu
 passent par le worker, par morceaux de moins de 1 Mio. La barre d'état tient lieu de pastille ; la ligne « 📎 » de l'agent confirme la réception.
 
+## Index de recherche universel (versions 1.5 à 1.7)
+
+La recherche de kDrive cherche aussi dans le contenu des fichiers et rend les résultats du plus ancien au
+plus récent, 10 par page : « kbis » y rend d'abord des factures. Le serveur garde donc, **pour chaque drive,
+quelle que soit sa source**, la liste de ses fichiers (noms, chemins, tailles, dates ; jamais le contenu ni les
+identifiants) et cherche dedans :
+
+- **noms d'abord, puis chemins**, sans accents ni casse (« societe » trouve « Société », « K-bis » = « kbis ») ;
+  à rang égal, **le plus récent d'abord** ;
+- **synonymes** : kbis = k-bis = extrait kbis = extrait d'immatriculation ; facture = invoice ; devis = quotation ;
+- **repli** : sans index, s'il est désactivé, trop ancien (plus de deux fois sa fréquence, 24 h au moins) ou
+  s'il ne trouve rien, la recherche se fait en direct dans le drive. Une note « Index du serveur, mis à jour
+  il y a… » apparaît sous les résultats qui viennent de l'index.
+
+**Mêmes réglages pour tous les drives**, dans le panneau (onglet Drives, bouton loupe d'un drive) :
+
+| Réglage | Choix |
+| --- | --- |
+| Index | Activé (défaut) / Désactivé. Désactiver **efface** l'index (place rendue) ; réactiver le reconstruit tout de suite. |
+| Mise à jour automatique | Toutes les heures, toutes les 6 heures, une fois par jour (défaut), une fois par semaine. |
+| À la demande | « Mettre à jour maintenant », « Tout reconstruire ». |
+
+**Un indexeur pour chaque source**, derrière une interface commune (`core/indexes.mjs`) : tout lister, puis
+mettre à jour par les changements quand la source le permet, sinon tout relister.
+
+| Source | Indexeur | Mise à jour |
+| --- | --- | --- |
+| kDrive (API) | API d'Infomaniak | par l'activité du drive : 1 requête s'il n'y a rien de neuf ; exploration complète chaque semaine |
+| Google Drive (Executor) | `files.list` sur tous les comptes reliés, drives partagés compris | par la Changes API : 1 appel à Executor pour tous les comptes s'il n'y a rien de neuf ; exploration complète chaque semaine |
+| Services rclone (OneDrive, Dropbox, S3, WebDAV, Koofr…) | `rclone lsjson -R` | re-listage complet |
+| Dossiers du serveur | parcours des dossiers (cachés, `node_modules`, `.git`… exclus) | re-listage complet, local |
+| **Toute autre source**, y compris un connecteur ajouté plus tard | indexeur commun : parcours dossier par dossier avec `list()`, le contrat de toute source | re-listage complet |
+
+Aucune source sans index : une source sans indexeur propre prend l'indexeur commun, et une source sans recherche
+en direct devient cherchable dès que son index existe. Un test vérifie que chaque type de source déclaré a un
+indexeur. Google Drive : si Executor demande une approbation pour un appel, la mise à jour s'arrête (le panneau
+l'affiche) et le minuteur n'insiste pas ; « Mettre à jour maintenant » réessaie.
+
+Le minuteur systemd `file-browser-index.timer` passe toutes les heures et ne met à jour que les index dont
+le tour est venu. En ligne de commande :
+
+```sh
+~/.local/share/file-browser/bin/drive-index search "kbis"                    # tous les drives à la fois, chaque résultat avec son drive
+~/.local/share/file-browser/bin/drive-index search "kbis" --latest --json    # le plus récent, tous drives confondus
+~/.local/share/file-browser/bin/drive-index search "brief" --drive gdrive    # un seul drive (--drive répétable)
+~/.local/share/file-browser/bin/kdrive-index search "kbis" --latest --json   # le kDrive seul (inchangé)
+~/.local/share/file-browser/bin/drive-index status                           # réglages, dates, taille de chaque index
+~/.local/share/file-browser/bin/drive-index enable <drive> --every weekly    # activer, avec sa fréquence
+~/.local/share/file-browser/bin/drive-index disable <drive>                  # désactiver et effacer
+~/.local/share/file-browser/bin/drive-index refresh [--drive <id>] [--full]  # mettre à jour à la main
+journalctl --user -u file-browser-index -n 20                                # dernières mises à jour
+```
+
+Les index sont dans `~/.local/share/file-browser/index/` (600, dossier 700) : `kdrive-<drive>.json.gz`
+pour le kDrive, `drive-<id>.json.gz` pour les autres. `install.sh` les garde d'une mise à jour à l'autre ;
+retirer un drive efface le sien. Les agents et les bots appellent la même commande par son
+chemin absolu, sans réglage.
+
 ## Comment c'est construit
 
 | Pièce | Rôle | Fichiers |
 | --- | --- | --- |
 | Noyau | Drives, aperçu, copies locales, liste de fichiers joints | `core/drives.mjs` (drives de l'utilisateur), `providers.mjs` (contrat et registre), `sources.mjs` (connecteurs), `rclone.mjs`, `vps.mjs`, `kdrive.mjs`, `gdrive.mjs`, `preview.mjs`, `cache.mjs`, `selection.mjs`, `lib.mjs` |
 | Serveur | API pour le plugin Orca (et page web de secours), sur l'adresse Tailscale | `core/web.mjs`, `core/web.html` |
+| Index de recherche | Liste locale des fichiers de chaque drive, recherche par nom et chemin dans tous les drives, réglée drive par drive | `core/index-engine.mjs` (moteur), `core/indexes.mjs` (interface, réglages, indexeur commun), `core/kdrive-index.mjs`, `core/gdrive-index.mjs`, `core/index-cli.mjs`, `bin/drive-index`, `bin/kdrive-index` |
 | Serveur MCP | Outils `fb_search`, `fb_list`, `fb_fetch`, `fb_read`, `fb_delivered`, `fb_selection_*` | `core/mcp.mjs` |
 | Hook | Remet les fichiers joints à l'agent, une fois | `core/context.mjs` |
 | CLI | `fb ls`, `fb search all`, `fb fetch`, `fb delivered`, `fb doctor`… | `core/fb.mjs` |

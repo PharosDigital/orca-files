@@ -112,7 +112,7 @@ test('Google Drive : sans CLI Executor, signalé comme non branché, pas d\'éch
 })
 
 test('Google Drive : un élément garde compte et id, et refuse un lien qui n\'est pas Google', () => {
-  const acc = 'acc_237506b8-7b58-4872-9b94-c6fe71bdd874'
+  const acc = 'acc_00000000-0000-4000-8000-0000000000c1' // identifiant fictif
   const it = fb.normalizeItem({ source: 'gdrive', account: acc, id: '1AbC_d-9', name: 'Brief', accountEmail: 'a@b.c', link: 'https://evil.example/x' })
   assert.equal(fb.keyOf(it), `gdrive:${acc}:1AbC_d-9`)
   assert.equal(it.link, undefined)

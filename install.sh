@@ -24,8 +24,10 @@ if [ "${1:-}" = "--remove" ]; then
   [ -d "$AGY_PLUGIN" ] && rm -r "$AGY_PLUGIN"
   [ -d "$FB_HOME" ] && rm -r "$FB_HOME"
   export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-  systemctl --user disable --now file-browser-panel >/dev/null 2>&1 || true
-  rm -f "$HOME/.config/systemd/user/file-browser-panel.service"
+  systemctl --user disable --now file-browser-panel file-browser-index.timer file-browser-kdrive-index.timer >/dev/null 2>&1 || true
+  rm -f "$HOME/.config/systemd/user/file-browser-panel.service" \
+        "$HOME/.config/systemd/user/file-browser-index.service" "$HOME/.config/systemd/user/file-browser-index.timer" \
+        "$HOME/.config/systemd/user/file-browser-kdrive-index.service" "$HOME/.config/systemd/user/file-browser-kdrive-index.timer"
   say "Retiré. Le token, la clé du panneau et la sélection restent en place (~/.config/mod-file-browser, ~/.local/state/file-browser)."
   exit 0
 fi
@@ -38,7 +40,8 @@ warn() { say "  ⚠ $*"; }
 
 # 1. Copie du noyau et des adaptateurs dans un dossier stable : rien ne pointe vers le dépôt.
 mkdir -p "$FB_HOME"
-for part in core adapters; do
+# Les index de recherche (index/) ne sont pas touchés : ils sont gardés d'une mise à jour à l'autre.
+for part in core adapters bin; do
   rm -rf "$FB_HOME/$part.new"
   cp -R "$SRC/$part" "$FB_HOME/$part.new"
   rm -rf "$FB_HOME/$part"
@@ -49,7 +52,7 @@ rm -rf "$FB_HOME/plugin.new" && mkdir -p "$FB_HOME/plugin.new"
 cp -R "$SRC/orca-plugin.json" "$SRC/src" "$SRC/assets" "$SRC/tsconfig.json" "$SRC/LICENSE" "$FB_HOME/plugin.new/"
 mkdir -p "$FB_HOME/plugin.new/docs" && cp -R "$SRC/docs/images" "$FB_HOME/plugin.new/docs/" # couverture et captures citées par le manifeste
 rm -rf "$FB_HOME/plugin" && mv "$FB_HOME/plugin.new" "$FB_HOME/plugin"
-chmod +x "$FB_HOME/core/"*.mjs "$FB_HOME/core/kdrive-mcp.sh"
+chmod +x "$FB_HOME/core/"*.mjs "$FB_HOME/core/kdrive-mcp.sh" "$FB_HOME/bin/"*
 say "Noyau installé dans $FB_HOME"
 
 # rclone : connecteur des drives en ligne (Koofr, OneDrive, Dropbox, Nextcloud, SFTP, S3…). Binaire officiel,
@@ -162,10 +165,38 @@ RestartSec=10
 [Install]
 WantedBy=default.target
 UNIT
+  # Index de recherche des drives : le minuteur passe toutes les heures et ne met à jour que les index activés
+  # dont la fréquence est atteinte (réglée drive par drive dans le panneau, onglet Drives › loupe ; défaut : tous les drives, une fois par jour).
+  systemctl --user disable --now file-browser-kdrive-index.timer >/dev/null 2>&1 || true # minuteur de la version 1.5.0
+  rm -f "$UNIT_DIR/file-browser-kdrive-index.service" "$UNIT_DIR/file-browser-kdrive-index.timer"
+  cat > "$UNIT_DIR/file-browser-index.service" <<UNIT
+[Unit]
+Description=Index de recherche des drives : mises à jour dues
+
+[Service]
+Type=oneshot
+ExecStart="$(command -v node)" "$FB_HOME/core/index-cli.mjs" refresh --due
+Nice=10
+TimeoutStartSec=3h
+UNIT
+  cat > "$UNIT_DIR/file-browser-index.timer" <<UNIT
+[Unit]
+Description=Index de recherche des drives : vérification toutes les heures
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
   systemctl --user daemon-reload
   systemctl --user enable file-browser-panel >/dev/null 2>&1 || warn "activation au démarrage refusée par systemd"
   systemctl --user restart file-browser-panel
   say "Serveur du panneau : service file-browser-panel démarré et activé au démarrage du VPS"
+  systemctl --user enable --now file-browser-index.timer >/dev/null 2>&1 && say "Index de recherche : minuteur file-browser-index.timer activé (vérification toutes les heures)" \
+    || warn "Index de recherche : minuteur non activé"
   case "$(loginctl show-user "$(id -un)" -p Linger 2>/dev/null)" in
     Linger=yes) ;;
     *) warn "pour qu'il démarre sans session ouverte : sudo loginctl enable-linger $(id -un)" ;;

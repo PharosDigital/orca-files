@@ -64,6 +64,7 @@ writeFileSync(gdriveFile, JSON.stringify(G))
 process.env.FB_CONFIG_DIR = dirs.config
 process.env.FB_STATE_DIR = dirs.state
 process.env.FB_CACHE_DIR = dirs.cache
+process.env.FB_INDEX_DIR = path.join(tmp, 'index') // jamais l'index kDrive réel
 process.env.FB_KDRIVE_FAKE = '1'
 process.env.FB_FAKE_GDRIVE = gdriveFile
 delete process.env.FB_PERSIST // un appel de CLI par requête : pas de processus Executor qui survit aux tests

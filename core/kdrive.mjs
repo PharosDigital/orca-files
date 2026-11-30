@@ -49,6 +49,18 @@ async function kdriveCall(cfg, method, pathAndQuery, body) {
 }
 const kdriveGet = (cfg, p) => kdriveCall(cfg, 'GET', p)
 
+// Appel brut (GET) pour l'indexeur : statut, JSON et en-têtes (quota de requêtes), sans lever d'erreur sur le statut HTTP.
+export async function kdriveFetch(cfg, pathAndQuery, { timeout = 60000 } = {}) {
+  const token = readToken()
+  const url = `${kdriveApi(cfg)}${pathAndQuery}`
+  let res
+  try { res = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(timeout) }) }
+  catch (e) { throw new FbError('network', `kDrive injoignable (${e?.name === 'TimeoutError' ? 'délai dépassé' : 'erreur réseau'})`) }
+  let json = null
+  try { json = await res.json() } catch { /* corps non JSON */ }
+  return { status: res.status, json, headers: res.headers }
+}
+
 // Flux du contenu d'un fichier (Range possible). Le corps est lu par l'appelant.
 export async function kdriveDownload(cfg, id, { range } = {}) {
   const token = readToken()
@@ -72,6 +84,11 @@ export async function kdriveThumb(cfg, id) {
   const buf = Buffer.from(await res.arrayBuffer())
   return buf.length <= 600 * 1024 ? { mime, buf } : null
 }
+
+// Réglages propres à un drive kDrive (assistant du panneau) par-dessus ceux de config.json.
+export const kdriveDriveCfg = (drive, cfg) => (drive?.settings?.driveId
+  ? { ...cfg, driveId: drive.settings.driveId, kdriveRoot: Number(drive.settings.rootId || 1), kdriveRootName: drive.settings.rootName || drive.name }
+  : cfg)
 
 export const kdriveLink = (cfg, id) => `https://kdrive.infomaniak.com/app/drive/${cfg.driveId}/redirect/${id}`
 

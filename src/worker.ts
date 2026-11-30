@@ -532,7 +532,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   })
   orca.panels.handle('fb.drives', async () => api('/api/drives'))
   orca.panels.handle('fb.catalog', async ({ type }) => api(`/api/drives/catalog${type ? `?type=${q(type)}` : ''}`, { timeoutMs: 30000 }))
-  const DRIVE_OPS = new Set(['setup-start', 'setup-answer', 'oauth-finish', 'setup-cancel', 'add', 'update', 'reorder', 'remove'])
+  const DRIVE_OPS = new Set(['setup-start', 'setup-answer', 'oauth-finish', 'setup-cancel', 'add', 'update', 'reorder', 'remove', 'index-set', 'index-refresh'])
   orca.panels.handle('fb.driveOp', async input => {
     if (!DRIVE_OPS.has(String(input.op))) throw new Error(t('Opération inconnue'))
     return api('/api/drives', { method: 'POST', body: input, timeoutMs: 120000 })
