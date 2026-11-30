@@ -34,14 +34,13 @@ import { isAvailable, provider as providerOf } from './providers.mjs'
 import { kdriveDriveCfg, kdriveEntry, kdriveId } from './kdrive.mjs'
 import { kdriveIndexKey, refreshKdriveIndex } from './kdrive-index.mjs'
 import { rcloneEntry, rcloneListAll } from './rclone.mjs'
-import { vpsRoots } from './vps.mjs'
+import { vpsRoots, outerRoots, secretEntry, secretPath, SKIP } from './vps.mjs'
 import { readDrives, updateDrive } from './drives.mjs'
 import { fileType } from './util.mjs'
 
 export const EVERY = { hourly: 3600e3, '6h': 6 * 3600e3, daily: 86400e3, weekly: 7 * 86400e3 }
 export const maxAgeMs = every => Math.max(86400e3, 2 * (EVERY[every] ?? EVERY.daily))
 const SLACK_MS = 5 * 60e3 // une mise à jour « due » dans 5 min est faite tout de suite (le minuteur passe toutes les heures)
-const SKIP = new Set(['node_modules', '.git', '__pycache__', '.venv', 'dist', 'build', '.next'])
 const FOLDER_MAX = 1_000_000
 const GENERIC_MAX = 500_000 // indexeur commun : éléments au plus
 const GENERIC_GAP_MS = Number(process.env.FB_INDEX_GAP_MS ?? 100) // entre deux listages (politesse envers la source)
@@ -90,7 +89,7 @@ const SPECIFIC = {
       const t0 = Date.now()
       const b = pathItems()
       let n = 0
-      for (const { where: root } of await vpsRoots(cfg)) {
+      for (const root of outerRoots((await vpsRoots(cfg)).map(r => r.where))) {
         log(`Parcours de ${root}…`)
         b.root(trimSlashes(root), root)
         const queue = [root]
@@ -99,8 +98,8 @@ const SPECIFIC = {
           let dirents
           try { dirents = await fs.readdir(dir, { withFileTypes: true }) } catch { continue }
           for (const d of dirents) {
-            if ((!cfg.showHidden && d.name.startsWith('.')) || ++n > FOLDER_MAX) continue
             const full = path.join(dir, d.name)
+            if (secretEntry(full, d.name) || ++n > FOLDER_MAX) continue // dossiers cachés et secrets : jamais indexés
             if (d.isDirectory()) { if (SKIP.has(d.name)) continue; b.add({ path: full, dir: true }); queue.push(full); continue }
             if (!d.isFile()) continue // les liens symboliques ne sont pas suivis
             let st = null
@@ -112,6 +111,7 @@ const SPECIFIC = {
       return writeFull(`drive-${drive.id}`, b, t0, n > FOLDER_MAX ? { truncated: true } : {})
     },
     under: (drive, cfg, where) => underPath(where && path.resolve(String(where))),
+    hide: h => secretPath(h.path), // index écrit avant 1.7.1 : ses secrets ne sortent pas
     entry: (drive, cfg, h) => ({
       source: drive.id, kind: h.type === 'dir' ? 'dir' : 'file', name: h.name, ref: h.path, path: h.path, location: path.dirname(h.path),
       size: h.type === 'dir' ? undefined : h.size ?? undefined, modified: h.last_modified_at ? h.last_modified_at * 1000 : undefined,
@@ -337,7 +337,7 @@ export async function searchWithIndex(drive, cfg, where, query, limit, live) {
         if (res.total) {
           return {
             source: drive.id, where, query,
-            entries: res.hits.map(h => ({ ...r.ix.entry(drive, r.cfg, h, idx), match: h.match })),
+            entries: res.hits.filter(h => !r.ix.hide?.(h)).map(h => ({ ...r.ix.entry(drive, r.cfg, h, idx), match: h.match })),
             truncated: res.total > res.hits.length, index: { refreshedAt: m.refreshedAt },
           }
         }
@@ -370,7 +370,7 @@ export function openIndex(cfg, id) {
   if (!st.exists || st.error) throw new FbError('index_missing', `${d.name} : index absent ou illisible.`)
   const r = resolve(cfg, d)
   const idx = loadIndex(st.key)
-  return { drive: d, status: st, idx, entry: h => r.ix.entry(d, r.cfg, h, idx), under: where => underOf(r, d, where, idx) }
+  return { drive: d, status: st, idx, hide: h => Boolean(r.ix.hide?.(h)), entry: h => r.ix.entry(d, r.cfg, h, idx), under: where => underOf(r, d, where, idx) }
 }
 
 // Recherche dans les index de plusieurs drives (tous les drives indexés par défaut) : meilleur rang d'abord
@@ -386,7 +386,7 @@ export function searchIndexes(cfg, query, { drives, limit = 20, latest = false, 
       under: underWhere != null ? o.under(underWhere) : undefined })
     total += r.total
     searched++
-    for (const h of r.hits) out.push({ hit: h, entry: o.entry(h), drive: o.drive, status: o.status })
+    for (const h of r.hits) if (!o.hide(h)) out.push({ hit: h, entry: o.entry(h), drive: o.drive, status: o.status })
   }
   const tier = x => (x.hit.match === 'name' ? 2 : 1)
   out.sort((a, b) => tier(b) - tier(a) || (b.hit.last_modified_at ?? 0) - (a.hit.last_modified_at ?? 0) || a.hit.name.localeCompare(b.hit.name, 'fr'))

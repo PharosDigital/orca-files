@@ -110,14 +110,19 @@ everything except your settings.
   obscured in `~/.config/mod-file-browser/rclone.conf` (mode 600). rclone backends that expose the
   server's own disks, and options that run commands, are refused.
 - Server folders refuse system directories, secret directories and the whole home directory.
+- Secrets never leave the server: every server read (list, info, preview, download, copy, attach, local path,
+  search, recent files, index) goes through one check that refuses any path with a segment starting with `.`
+  (`.ssh`, `.config`, `.env`…), key and token files even without a dot (`*.pem`, `*.key`, `*.env`, `id_rsa*`,
+  `id_ed25519*`, `kdrive-token`, `web-key`, `rclone.conf`, `config.env`…) and this browser's own folders, after
+  resolving symbolic links. No setting turns this off. The VPS drive can therefore safely open on the home
+  directory (`vpsRoots` in `config.json`).
 - Public share links and removing a drive always ask for confirmation. Removing a drive never deletes
   files.
 
 ### Known limits
 
 The access key is the trust boundary: anyone holding it can browse your drives. With the key, someone can
-also test whether a given path exists on the server, read hidden files such as `.env` if they know their
-exact path inside a server folder, and fill the import folder (no global quota). Keep the key private, and
+also test whether a given (non-secret) path exists on the server, and fill the import folder (no global quota). Keep the key private, and
 rotate it by deleting `web-key` and restarting the service if in doubt.
 
 ## Drives, connectors and providers

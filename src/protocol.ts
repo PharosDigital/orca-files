@@ -1,7 +1,7 @@
 // Contrat entre le panneau (src/panel.tsx) et le worker (src/worker.ts), déclaré une seule fois.
 
 /** Version de ce plugin ; le serveur du VPS annonce celle qu'il livre (/plugin.zip). Garder égale au manifeste. */
-export const PLUGIN_VERSION = '1.7.0'
+export const PLUGIN_VERSION = '1.7.1'
 
 /** Identifiant d'une source : 'kdrive', 'vps', 'gdrive', 'rclone' ou tout fournisseur ajouté au serveur. */
 export type Source = string

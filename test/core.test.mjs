@@ -44,7 +44,7 @@ test('refuse un chemin hors racine, y compris par .. ou par lien symbolique', as
   for (const p of ['/etc', path.join(root, '..', 'secret'), path.join(root, 'lien-dehors')]) {
     await assert.rejects(fb.list(cfg, 'vps', p), { code: 'outside_roots' })
   }
-  await assert.rejects(fb.addToSelection(cfg, [{ source: 'vps', path: path.join(tmp, 'secret', 'cle.pem') }]), { code: 'outside_roots' })
+  await assert.rejects(fb.addToSelection(cfg, [{ source: 'vps', path: path.join(tmp, 'secret', 'cle.pem') }]), { code: 'hidden_path' })
 })
 
 test('recherche par nom, récursive', async () => {

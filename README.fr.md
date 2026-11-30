@@ -71,7 +71,7 @@ mettre à jour par les changements quand la source le permet, sinon tout reliste
 | kDrive (API) | API d'Infomaniak | par l'activité du drive : 1 requête s'il n'y a rien de neuf ; exploration complète chaque semaine |
 | Google Drive (Executor) | `files.list` sur tous les comptes reliés, drives partagés compris | par la Changes API : 1 appel à Executor pour tous les comptes s'il n'y a rien de neuf ; exploration complète chaque semaine |
 | Services rclone (OneDrive, Dropbox, S3, WebDAV, Koofr…) | `rclone lsjson -R` | re-listage complet |
-| Dossiers du serveur | parcours des dossiers (cachés, `node_modules`, `.git`… exclus) | re-listage complet, local |
+| Dossiers du serveur | parcours des dossiers (cachés, secrets, `node_modules`, `.git`… exclus) | re-listage complet, local |
 | **Toute autre source**, y compris un connecteur ajouté plus tard | indexeur commun : parcours dossier par dossier avec `list()`, le contrat de toute source | re-listage complet |
 
 Aucune source sans index : une source sans indexeur propre prend l'indexeur commun, et une source sans recherche
@@ -184,8 +184,15 @@ Tout est dans `~/.config/mod-file-browser/`, hors du dépôt :
 - `kdrive-token` (600) : le token kDrive. Jamais dans le code, les journaux ou la config d'un agent.
 - `web-key` (600) : la clé du serveur. La supprimer (puis redémarrer le service) en crée une nouvelle.
 - `drives.json` (600) : les drives (voir plus haut) ; `rclone.conf` (600) : leurs connexions rclone.
-- `config.json` (facultatif) : `vpsRoots`, `vpsDefault`, `kdriveRoot`, `driveId`, `showHidden`,
+- `config.json` (facultatif) : `vpsRoots`, `vpsDefault`, `kdriveRoot`, `driveId`,
   `selectionTtlHours`, `prefetchMaxMb` (25), `fetchMaxMb` (500), `cacheDays` (7), `web.port`.
+
+Les secrets du serveur ne sortent jamais : toute lecture VPS (liste, infos, aperçu, téléchargement, copie,
+jointure, chemin local, recherche, récents, index) passe par un seul contrôle qui refuse tout chemin dont un
+segment commence par `.` (`.ssh`, `.config`, `.env`…), les fichiers de clés et de jetons même sans point
+(`*.pem`, `*.key`, `*.env`, `id_rsa*`, `id_ed25519*`, `kdrive-token`, `web-key`, `rclone.conf`, `config.env`…)
+et les dossiers de ce navigateur, liens symboliques résolus. Aucun réglage ne le désactive (`showHidden` n'existe
+plus). Le drive VPS peut donc s'ouvrir sur le dossier personnel (`vpsRoots`, `vpsDefault`).
 
 ## Démo et tests
 

@@ -23,7 +23,6 @@ export const DEFAULTS = {
   // Le panneau ne sort jamais de ces dossiers (chemins réels, liens symboliques résolus).
   vpsRoots: [FIRST_WORK_DIR],
   language: null, // 'fr' ou 'en' : langue des messages remis aux agents (défaut : anglais)
-  showHidden: false,
   selectionTtlHours: 24, // au-delà, la sélection n'est plus envoyée aux agents (elle reste affichée)
   maxContextItems: 40, // éléments détaillés dans le message à l'agent (les autres : outil fb_delivered)
   // Copies locales des fichiers kDrive et Google Drive joints, pour que l'agent les lise avec ses outils.

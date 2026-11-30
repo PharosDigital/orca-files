@@ -12,7 +12,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { CONFIG_DIR, FbError, STATE_DIR, CACHE_DIR } from './config.mjs'
-import { listVps, searchVps, recentVps, infoVps, vpsRoots, resolveVps } from './vps.mjs'
+import { listVps, searchVps, recentVps, infoVps, vpsRoots, resolveVps, outerRoots } from './vps.mjs'
 import { kdriveDriveCfg, listKdrive, searchKdrive, recentKdrive, infoKdrive, kdriveDownload, kdriveId, kdriveThumb, getShareLink, createShareLink } from './kdrive.mjs'
 import { listGdrive, searchGdrive, recentGdrive, infoGdrive, gdriveThumb, ACC_RE, GD_ID_RE } from './gdrive.mjs'
 import { rcloneProvider } from './rclone.mjs'
@@ -105,7 +105,7 @@ function serverFolder(drive) {
     info: async (cfg, ref) => tag(await infoVps(c(cfg), ref)),
     search: async (cfg, where, q, limit) => tag(await searchVps(c(cfg), where, q, limit)),
     async searchEverywhere(cfg, q, limit) {
-      const rs = await Promise.all((await vpsRoots(c(cfg))).map(r => searchVps(c(cfg), r.where, q, limit)))
+      const rs = await Promise.all(outerRoots((await vpsRoots(c(cfg))).map(r => r.where)).map(r => searchVps(c(cfg), r, q, limit)))
       return { where: '', entries: tag(rs.flatMap(r => r.entries).slice(0, limit)), truncated: rs.some(r => r.truncated) }
     },
     recent: async (cfg, limit) => tag(await recentVps(c(cfg), limit)),
