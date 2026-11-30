@@ -1,0 +1,6 @@
+{
+  "name": "file-browser-kdrive-mcp",
+  "private": true,
+  "description": "Serveur MCP kDrive d Infomaniak, version et dépendances figées pour install.sh",
+  "dependencies": { "@infomaniak/mcp-server-kdrive": "1.2.0" }
+}

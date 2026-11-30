@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "fb": {
+      "command": "node",
+      "args": ["__FB_HOME__/core/mcp.mjs"]
+    },
+    "kdrive": {
+      "command": "__FB_HOME__/core/kdrive-mcp.sh"
+    }
+  }
+}

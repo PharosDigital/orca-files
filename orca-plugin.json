@@ -1,0 +1,122 @@
+{
+  "manifestVersion": 2,
+  "id": "file-browser",
+  "name": "Files",
+  "version": "1.4.1",
+  "description": "Browse all your drives (server, Google Drive, kDrive, OneDrive, Dropbox, Koofr, Nextcloud, SFTP, S3 and 50+ via rclone) and attach files to your agent's next message.",
+  "author": {
+    "name": "Hicham ZIANE"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/PharosDigital/orca-files",
+  "homepage": "https://github.com/PharosDigital/orca-files#readme",
+  "cover": {
+    "path": "docs/images/cover.png",
+    "alt": "Files for Orca: the Files panel listing a drive with two files attached, next to the plugin icon and the list of supported services"
+  },
+  "screenshots": [
+    {
+      "path": "docs/images/screenshot-browse.png",
+      "caption": "Browse a drive and tick files to attach them to the next message",
+      "theme": "dark",
+      "alt": "Orca with the Files panel open on a Dropbox folder, two files ticked and a tray saying 2 files attached"
+    },
+    {
+      "path": "docs/images/screenshot-preview.png",
+      "caption": "Preview PDFs with zoom, images, media and Office text",
+      "theme": "dark",
+      "alt": "The Files panel previewing a PDF brief with zoom controls, file details below"
+    },
+    {
+      "path": "docs/images/screenshot-drives.png",
+      "caption": "One tab per drive: reorder, hide, rename or remove",
+      "theme": "dark",
+      "alt": "The Drives list in the Files panel, each drive with its icon, connector and reorder, hide, edit and remove buttons"
+    },
+    {
+      "path": "docs/images/screenshot-add-drive.png",
+      "caption": "Add any service rclone supports, with sign-in for OAuth services",
+      "theme": "dark",
+      "alt": "The add-drive wizard showing a grid of online services with their logos"
+    },
+    {
+      "path": "docs/images/screenshot-appearance.png",
+      "caption": "Pick a service logo or a generic icon, and a colour",
+      "theme": "dark",
+      "alt": "The name and icon editor with a grid of service logos and colour swatches"
+    },
+    {
+      "path": "docs/images/screenshot-connect.png",
+      "caption": "Connect automatically: no address or key to copy",
+      "theme": "dark",
+      "alt": "The first-run screen of the Files panel with a Connect automatically button"
+    }
+  ],
+  "icon": "assets/icon.png",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "file-browser",
+        "title": "Files",
+        "icon": "folder",
+        "entry": "src/panel.html",
+        "ui": "html"
+      }
+    ],
+    "commands": [
+      {
+        "id": "file-browser.toggle",
+        "title": "Files: Show or hide the panel"
+      },
+      {
+        "id": "file-browser.clear",
+        "title": "Files: Remove all attached files"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "selection",
+        "icon": "file",
+        "tooltip": "Files attached to the next message",
+        "command": "file-browser.toggle"
+      }
+    ],
+    "events": [
+      {
+        "on": "workspace.changed"
+      },
+      {
+        "on": "agent.status.changed"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "secrets:own"
+    },
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "workspace:write"
+    },
+    {
+      "kind": "agent:read"
+    },
+    {
+      "kind": "terminal:send"
+    },
+    {
+      "kind": "terminal:read"
+    }
+  ]
+}

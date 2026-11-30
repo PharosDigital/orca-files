@@ -1,0 +1,11 @@
+{
+  "name": "file-browser-local",
+  "owner": { "name": "Hicham ZIANE" },
+  "plugins": [
+    {
+      "name": "file-browser",
+      "source": "./file-browser",
+      "description": "Sélection de fichiers kDrive / VPS partagée entre agents : contexte automatique et outils fb_*"
+    }
+  ]
+}

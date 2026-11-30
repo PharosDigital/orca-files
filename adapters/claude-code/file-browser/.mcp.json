@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "file-browser": {
+      "command": "node",
+      "args": ["${HOME}/.local/share/file-browser/core/mcp.mjs"]
+    }
+  }
+}

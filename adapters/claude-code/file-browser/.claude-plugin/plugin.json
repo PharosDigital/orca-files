@@ -1,0 +1,9 @@
+{
+  "name": "file-browser",
+  "version": "0.2.0",
+  "description": "Fichiers kDrive / VPS : sélection partagée entre agents (contexte automatique, outils fb_*), commande /files et panneau",
+  "author": {
+    "name": "Hicham ZIANE"
+  },
+  "types": "./types/index.d.ts"
+}

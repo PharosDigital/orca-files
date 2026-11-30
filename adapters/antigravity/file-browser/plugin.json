@@ -1,0 +1,6 @@
+{
+  "name": "file-browser",
+  "displayName": "Fichiers",
+  "version": "0.2.0",
+  "description": "Sélection de fichiers kDrive / VPS partagée entre agents : contexte automatique et outils fb_*"
+}

@@ -1,0 +1,8 @@
+node_modules/
+.claude-plugin/types/
+# lien du panneau avec sa clé : ne jamais commiter
+*.local.md
+
+# Dossier de travail d'Orca et notes personnelles : jamais publiés
+.orca/
+docs/publier.md

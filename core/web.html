@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fichiers</title>
+<style>
+  :root {
+    --page: #eef0f3; --card: #fff; --raise: #f3f4f6; --text: #171a1f; --muted: #667085; --line: #e1e4e9;
+    --accent: #1f6feb; --on-accent: #fff; --pick: #e8f0fe; --danger: #c62828; --warn-bg: #fff4d6; --warn-text: #7a5200;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #1b1b1a; --card: #2b2b29; --raise: #3a3a37; --text: #ecebe6; --muted: #a3a29a; --line: #44443f;
+      --accent: #8ab4f8; --on-accent: #10192b; --pick: #2f3a4f; --danger: #ff9c92; --warn-bg: #4a3d17; --warn-text: #ffd98a;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--page); color: var(--text); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 16px; display: flex; justify-content: center; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .picker { width: 100%; max-width: 720px; max-height: 100%; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: 0 10px 30px rgb(0 0 0 / .18); }
+  .search { display: flex; align-items: center; gap: 10px; padding: 12px 14px 8px; }
+  .search svg { flex: none; color: var(--muted); }
+  .search input { flex: 1; min-width: 0; border: 0; background: none; padding: 4px 0; font-size: 15px; outline: none; }
+  .search input::placeholder { color: var(--muted); }
+  .tabs { display: flex; gap: 4px; padding: 0 10px 10px; overflow-x: auto; }
+  .tabs button { border: 0; background: none; border-radius: 8px; padding: 5px 10px; white-space: nowrap; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+  .tabs button[aria-selected="true"] { background: var(--raise); color: var(--text); font-weight: 600; }
+  .tabs .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); opacity: .6; }
+  .crumbs { display: flex; align-items: center; gap: 6px; padding: 0 14px 8px; }
+  .crumbs .path { flex: 1; min-width: 0; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+  .mini { border: 1px solid var(--line); background: none; border-radius: 7px; padding: 2px 8px; font-size: 12px; white-space: nowrap; }
+  .mini:disabled { opacity: .4; cursor: default; }
+  .seg { display: inline-flex; flex: none; }
+  .seg .mini { border-radius: 0; margin-left: -1px; color: var(--muted); }
+  .seg .mini:first-child { border-radius: 7px 0 0 7px; margin-left: 0; }
+  .seg .mini:last-child { border-radius: 0 7px 7px 0; }
+  .seg .mini[aria-pressed="true"] { background: var(--raise); color: var(--text); font-weight: 600; }
+  @media (max-width: 560px) { .crumbs { flex-wrap: wrap; } .crumbs .path { flex-basis: 100%; order: 3; } }
+  .body { flex: 1; min-height: 180px; overflow: auto; border-top: 1px solid var(--line); padding: 6px; }
+  .note { margin: 6px; padding: 9px 12px; border-radius: 9px; }
+  .note.error { background: color-mix(in srgb, var(--danger) 14%, var(--card)); color: var(--danger); }
+  .note.warn { background: var(--warn-bg); color: var(--warn-text); }
+  .note.sent { background: var(--pick); color: var(--text); }
+  .label { padding: 6px 10px 4px; color: var(--muted); font-size: 12px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li.row { display: flex; align-items: center; gap: 10px; padding: 0 10px; border-radius: 8px; min-height: 36px; }
+  li.row:hover, li.row:focus-within { background: var(--raise); }
+  li.row.on { background: var(--pick); }
+  li.row input[type=checkbox] { width: 16px; height: 16px; flex: none; accent-color: var(--accent); margin: 0; }
+  .name { flex: 1; min-width: 0; text-align: left; border: 0; background: none; padding: 8px 0; overflow-wrap: anywhere; }
+  .name .sub { display: block; font-size: 12px; color: var(--muted); }
+  .kind { flex: none; color: var(--muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .empty { color: var(--muted); padding: 34px 12px; text-align: center; }
+  .drop { margin: 6px; border: 1px dashed var(--line); border-radius: 12px; background: var(--raise); padding: 44px 16px; text-align: center; }
+  .drop.over { border-color: var(--accent); background: var(--pick); }
+  .drop strong { display: block; margin-bottom: 4px; }
+  .drop p { margin: 0 0 14px; color: var(--muted); font-size: 12px; }
+  .btn { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 6px 12px; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .btn.danger { color: var(--danger); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  progress { width: 90px; height: 6px; flex: none; }
+  .foot { border-top: 1px solid var(--line); padding: 10px 14px; }
+  .bar { display: flex; align-items: center; gap: 8px; }
+  .bar .count { flex: 1; font-weight: 600; }
+  .chosen { max-height: 32vh; overflow: auto; margin: 0 -8px 8px; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  @media (max-width: 560px) { body { padding: 0; } .picker { border-radius: 0; border: 0; max-width: none; } }
+</style>
+</head>
+<body>
+<div class="picker">
+  <form class="search" id="search-form" role="search">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="search" type="search" placeholder="Rechercher par nom" aria-label="Rechercher par nom dans le dossier affiché" autocomplete="off">
+  </form>
+  <div class="tabs" role="tablist" aria-label="Source">
+    <button role="tab" id="tab-import" data-tab="import">Importer</button>
+  </div>
+  <div class="crumbs" id="crumbs">
+    <button class="mini" id="up" title="Dossier parent">↑</button>
+    <button class="mini" id="home" title="Dossier par défaut">Racine</button>
+    <span class="path" id="path"></span>
+    <span class="seg" role="group" aria-label="Afficher">
+      <button class="mini" data-filter="all" aria-pressed="true">Tout</button>
+      <button class="mini" data-filter="dir" aria-pressed="false">Dossiers</button>
+      <button class="mini" data-filter="file" aria-pressed="false">Fichiers</button>
+    </span>
+  </div>
+
+  <div class="body" id="body" role="tabpanel">
+    <p class="note sent" id="sent" hidden role="status"></p>
+    <p class="note error" id="error" hidden role="alert"></p>
+    <p class="note warn" id="truncated" hidden></p>
+    <div id="browse">
+      <div class="label" id="label"></div>
+      <ul id="entries"></ul>
+    </div>
+    <div id="import" hidden>
+      <div class="drop" id="drop">
+        <strong>Glissez des fichiers ici</strong>
+        <p id="drop-help">Depuis cet appareil. Ils sont copiés sur le VPS et ajoutés à la sélection.</p>
+        <button class="btn" id="choose" type="button">Choisir des fichiers</button>
+        <input id="file" type="file" multiple hidden>
+      </div>
+      <ul id="uploads"></ul>
+    </div>
+  </div>
+
+  <div class="foot">
+    <div class="chosen" id="drawer" hidden>
+      <p class="note warn" id="expired" hidden></p>
+      <ul id="selected"></ul>
+    </div>
+    <div class="bar">
+      <span class="count" id="count" aria-live="polite">Aucune sélection</span>
+      <button class="btn" id="toggle" aria-expanded="false">Voir</button>
+      <button class="btn danger" id="clear">Vider</button>
+    </div>
+    <div class="hint">Ce qui est coché part avec votre prochain message, dans le chat où vous l'écrivez (Claude Code ou Antigravity). La sélection se vide ensuite.</div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id)
+const state = { tab: 'vps', where: {}, listing: null, searching: null, selection: { items: [], state: 'empty' }, meta: {}, filter: 'all' }
+const keyOf = it => it.source === 'vps' ? 'vps:' + it.path : it.source === 'gdrive' ? 'gdrive:' + it.account + ':' + it.id : it.source === 'kdrive' ? 'kdrive:' + it.id : it.source + ':' + it.ref
+const whereOf = it => it.source === 'vps' ? it.path : it.source === 'gdrive' ? it.account + ':' + it.id : it.source === 'kdrive' ? String(it.id) : it.ref
+const sourceName = { vps: 'VPS', kdrive: 'kDrive', gdrive: 'Google Drive' } // complété par /api/sources
+const browsing = () => state.tab !== 'import'
+
+async function call(path, body) {
+  const res = await fetch(path, body
+    ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-FB': '1' }, body: JSON.stringify(body) }
+    : {})
+  let data = null
+  try { data = await res.json() } catch {}
+  if (!res.ok) throw new Error(res.status === 401 ? 'Session expirée : rouvrir le lien du panneau avec sa clé.' : (data && data.message) || 'Erreur ' + res.status)
+  return data
+}
+
+function showError(msg) { $('error').textContent = msg || ''; $('error').hidden = !msg }
+
+function size(n) {
+  if (n == null) return ''
+  const u = ['o', 'Ko', 'Mo', 'Go', 'To']; let i = 0
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++ }
+  return (i ? n.toFixed(n < 10 ? 1 : 0).replace('.', ',') : n) + ' ' + u[i]
+}
+const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x }
+
+function row(entry, sub) {
+  const selected = state.selection.items.some(it => keyOf(it) === keyOf(entry))
+  const li = el('li', 'row' + (selected ? ' on' : ''))
+  const box = el('input'); box.type = 'checkbox'; box.checked = selected
+  box.setAttribute('aria-label', 'Sélectionner ' + entry.name)
+  box.onchange = () => change(box.checked ? 'add' : 'remove', entry)
+  if (entry.virtual) { box.disabled = true; box.style.visibility = 'hidden' } // « Mon Drive » : on y entre, on ne le coche pas
+  const name = el('button', 'name', entry.name); name.type = 'button'
+  if (sub) name.append(el('span', 'sub', sub))
+  name.onclick = () => entry.kind === 'dir'
+    ? open(entry.source, whereOf(entry))
+    : change(selected ? 'remove' : 'add', entry)
+  li.append(box, name, el('span', 'kind', entry.kind === 'dir' ? 'Dossier ›' : size(entry.size) || 'Fichier'))
+  return li
+}
+
+function chosenRow(it) {
+  const li = el('li', 'row')
+  const name = el('span', 'name', it.name); name.style.padding = '6px 0'
+  name.append(el('span', 'sub', sourceName[it.source] + ' · ' + (it.path || it.accountEmail || 'id ' + it.id)))
+  const x = el('button', 'mini', 'Retirer'); x.setAttribute('aria-label', 'Retirer ' + it.name + ' de la sélection')
+  x.onclick = () => change('remove', it)
+  li.append(name, x)
+  return li
+}
+
+function render() {
+  for (const t of document.querySelectorAll('.tabs button')) t.setAttribute('aria-selected', String(t.dataset.tab === state.tab))
+  $('crumbs').hidden = !browsing()
+  $('browse').hidden = state.tab === 'import'
+  $('import').hidden = state.tab !== 'import'
+  $('search').disabled = !browsing()
+  $('search').placeholder = state.tab === 'gdrive' ? 'Rechercher par nom dans Google Drive' : browsing() ? 'Rechercher par nom dans ce dossier' : 'Rechercher par nom'
+
+  const list = $('entries'); list.replaceChildren()
+  const view = browsing() ? (state.searching || state.listing) : null
+  $('label').textContent = ''
+  if (view) {
+    $('path').textContent = state.listing ? (state.listing.path || state.listing.where) : ''
+    const shown = view.entries.filter(e => state.filter === 'all' || (state.filter === 'dir') === (e.kind === 'dir'))
+    const what = state.filter === 'dir' ? 'dossier' : state.filter === 'file' ? 'fichier' : 'élément'
+    const count = shown.length ? `${shown.length} ${what}${shown.length > 1 ? 's' : ''}` : ''
+    $('label').textContent = state.searching ? `Résultats pour « ${state.searching.query} »${count ? ' · ' + count : ''}` : count
+    if (!shown.length) list.append(el('li', 'empty', state.searching ? 'Aucun résultat' : !view.entries.length ? 'Dossier vide' : state.filter === 'dir' ? 'Aucun dossier ici' : 'Aucun fichier ici'))
+    for (const e of shown) list.append(row(e, state.searching ? (e.path || '') : ''))
+    if (!state.searching && view.next) { // grand dossier Google Drive : page suivante à la demande
+      const li = el('li', 'row'); const b = el('button', 'btn', 'Charger la suite du dossier'); b.type = 'button'
+      b.onclick = async () => {
+        b.disabled = true; b.textContent = 'Chargement…'
+        try {
+          const more = await call(`/api/list?source=${view.source}&where=${encodeURIComponent(view.where)}&page=${encodeURIComponent(view.next)}`)
+          if (state.listing === view) { state.listing = { ...view, entries: [...view.entries, ...more.entries], next: more.next }; render() }
+        } catch (e) { showError(e.message); b.disabled = false; b.textContent = 'Charger la suite du dossier' }
+      }
+      li.append(b); list.append(li)
+    }
+  }
+  $('truncated').textContent = view && view.truncated ? 'Liste tronquée : affiner avec la recherche.' : ''
+  $('truncated').hidden = !(view && view.truncated)
+  $('up').disabled = !state.listing || !state.listing.parent || Boolean(state.searching)
+
+  const n = state.selection.items.length
+  $('count').textContent = n ? `${n} élément${n > 1 ? 's' : ''} sélectionné${n > 1 ? 's' : ''}` : 'Aucune sélection'
+  $('clear').disabled = !n; $('toggle').disabled = !n
+  if (!n) { $('drawer').hidden = true; $('toggle').setAttribute('aria-expanded', 'false'); $('toggle').textContent = 'Voir' }
+  const sel = $('selected'); sel.replaceChildren()
+  for (const it of state.selection.items) sel.append(chosenRow(it))
+  const expired = state.selection.state === 'expired'
+  $('expired').textContent = expired ? `Sélection de plus de ${state.selection.ttlHours} h : elle n'est plus envoyée aux agents. Cocher ou retirer un élément la réactive.` : ''
+  $('expired').hidden = !expired
+}
+
+async function open(source, where) {
+  showError('')
+  state.tab = source; state.searching = null; state.listing = null; $('search').value = ''
+  render()
+  $('path').textContent = ''; $('label').textContent = 'Chargement…'
+  try {
+    const l = await call('/api/list?source=' + encodeURIComponent(source) + (where ? '&where=' + encodeURIComponent(where) : ''))
+    if (state.tab !== source) return // l'onglet a changé pendant le chargement
+    state.listing = l; state.where[source] = l.where === 'accounts' ? '' : l.where
+    try { history.replaceState(null, '', '#' + source + ':' + encodeURIComponent(l.where)) } catch {}
+  } catch (e) { if (state.tab === source) showError(e.message) }
+  render()
+  $('body').scrollTop = 0
+}
+
+function showTab(tab) {
+  if (tab !== 'import') return open(tab, state.where[tab] || undefined)
+  state.tab = tab; state.listing = null; state.searching = null
+  showError('')
+  try { history.replaceState(null, '', '#' + tab) } catch {}
+  render()
+}
+
+async function change(op, item) {
+  showError(''); $('sent').hidden = true
+  try { state.selection = await call('/api/selection', { op, item }) }
+  catch (e) { showError(e.message) }
+  render()
+}
+
+// Quand un chat a pris la sélection, le panneau le dit : c'est la réaction visible de l'envoi.
+let lastSeenDelivery = null
+function noteDelivery(d) {
+  if (!d || d.at === lastSeenDelivery) return
+  const first = lastSeenDelivery === null
+  lastSeenDelivery = d.at
+  if (first && Date.now() - Date.parse(d.at) > 60e3) return // ancien envoi : pas d'annonce à l'ouverture
+  const t = new Date(d.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+  const names = d.names.join(' · ') + (d.count > d.names.length ? ` +${d.count - d.names.length}` : '')
+  $('sent').textContent = `✓ Envoyé à ${d.agent} à ${t} : ${names}. Sélection vidée.`
+  $('sent').hidden = false
+  $('body').scrollTop = 0
+}
+async function refreshSelection() {
+  try { state.selection = await call('/api/selection'); noteDelivery(state.selection.lastDelivery); render() } catch {}
+}
+
+// ---- Import depuis l'appareil : un fichier à la fois, avec progression ----
+function upload(file) {
+  const li = el('li', 'row')
+  const name = el('span', 'name', file.name); name.style.padding = '8px 0'
+  const bar = el('progress'); bar.max = 1; bar.value = 0
+  const status = el('span', 'kind', size(file.size))
+  li.append(name, bar, status); $('uploads').prepend(li)
+  return new Promise(resolve => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('PUT', '/api/import?name=' + encodeURIComponent(file.name))
+    xhr.setRequestHeader('X-FB', '1')
+    xhr.upload.onprogress = ev => { if (ev.lengthComputable) bar.value = ev.loaded / ev.total }
+    xhr.onload = () => {
+      let data = null
+      try { data = JSON.parse(xhr.responseText) } catch {}
+      bar.remove()
+      if (xhr.status === 200 && data) {
+        status.textContent = 'Importé · sélectionné'
+        name.append(el('span', 'sub', data.imported.path))
+        state.selection = data.selection; render()
+      } else { status.textContent = (data && data.message) || 'Échec (' + xhr.status + ')'; status.style.color = 'var(--danger)' }
+      resolve()
+    }
+    xhr.onerror = () => { bar.remove(); status.textContent = 'Échec réseau'; status.style.color = 'var(--danger)'; resolve() }
+    xhr.send(file)
+  })
+}
+async function uploadAll(files) {
+  const max = (state.meta.importMaxMb || 2048) * 1024 * 1024
+  for (const f of files) {
+    if (f.size > max) { showError(`« ${f.name} » dépasse ${state.meta.importMaxMb} Mo.`); continue }
+    await upload(f)
+  }
+}
+
+// Un onglet par drive (ceux du panneau Orca, dans le même ordre), puis « Importer ».
+async function loadTabs() {
+  let list = [{ id: 'kdrive', label: 'kDrive' }, { id: 'vps', label: 'VPS' }, { id: 'gdrive', label: 'Google Drive' }]
+  try { list = (await call('/api/sources')).sources } catch {}
+  const imp = $('tab-import')
+  for (const src of list) {
+    sourceName[src.id] = src.label
+    state.where[src.id] ??= ''
+    const b = document.createElement('button')
+    b.setAttribute('role', 'tab'); b.id = 'tab-' + src.id; b.dataset.tab = src.id; b.textContent = src.label
+    imp.before(b)
+  }
+  for (const t of document.querySelectorAll('.tabs button')) t.onclick = () => showTab(t.dataset.tab)
+  return list
+}
+for (const b of document.querySelectorAll('.seg button')) b.onclick = () => {
+  state.filter = b.dataset.filter
+  for (const x of document.querySelectorAll('.seg button')) x.setAttribute('aria-pressed', String(x === b))
+  try { localStorage.setItem('fb-filter', state.filter) } catch {}
+  render(); $('body').scrollTop = 0
+}
+try { // le filtre choisi est gardé d'une visite à l'autre
+  const saved = localStorage.getItem('fb-filter')
+  if (saved === 'dir' || saved === 'file') { state.filter = saved; for (const x of document.querySelectorAll('.seg button')) x.setAttribute('aria-pressed', String(x.dataset.filter === saved)) }
+} catch {}
+$('home').onclick = () => browsing() && open(state.tab)
+$('up').onclick = () => state.listing && state.listing.parent && open(state.tab, state.listing.parent)
+$('toggle').onclick = () => {
+  const show = $('drawer').hidden
+  $('drawer').hidden = !show
+  $('toggle').setAttribute('aria-expanded', String(show)); $('toggle').textContent = show ? 'Masquer' : 'Voir'
+}
+$('clear').onclick = () => {
+  const n = state.selection.items.length
+  if (confirm(`Vider la sélection (${n} élément${n > 1 ? 's' : ''}) ?`)) change('clear')
+}
+$('search-form').onsubmit = async ev => {
+  ev.preventDefault()
+  if (!browsing()) return
+  const q = $('search').value.trim()
+  if (!q) { state.searching = null; return render() }
+  showError(''); $('entries').replaceChildren(); $('label').textContent = 'Recherche…'
+  try { state.searching = await call(`/api/search?source=${state.tab}&where=${encodeURIComponent(state.where[state.tab])}&q=${encodeURIComponent(q)}`) }
+  catch (e) { showError(e.message) }
+  render()
+}
+$('search').addEventListener('input', () => { if (!$('search').value && state.searching) { state.searching = null; render() } })
+$('choose').onclick = () => $('file').click()
+$('file').onchange = () => { uploadAll([...$('file').files]); $('file').value = '' }
+const drop = $('drop')
+for (const ev of ['dragenter', 'dragover']) drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over') })
+for (const ev of ['dragleave', 'drop']) drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over') })
+drop.addEventListener('drop', e => uploadAll([...e.dataTransfer.files]))
+
+// Flèches haut et bas : passer d'une ligne à l'autre.
+$('entries').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+  const rows = [...$('entries').querySelectorAll('.name')]
+  const i = rows.indexOf(document.activeElement.closest('li')?.querySelector('.name'))
+  const next = rows[i + (e.key === 'ArrowDown' ? 1 : -1)]
+  if (next) { e.preventDefault(); next.focus() }
+})
+
+// Reprend là où l'on était (l'adresse garde l'onglet et le dossier), sinon kDrive.
+const m = /^#([a-z][a-z0-9-]{1,30}):(.*)$/.exec(location.hash)
+const other = /^#(import)$/.exec(location.hash)
+call('/api/meta').then(meta => {
+  state.meta = meta
+  $('drop-help').textContent = `Depuis cet appareil, ${meta.importMaxMb} Mo au plus par fichier. Ils sont copiés sur le VPS (${meta.importDir}) et ajoutés à la sélection.`
+}).catch(() => {})
+Promise.all([loadTabs(), refreshSelection()]).then(([tabs]) => m && sourceName[m[1]] ? open(m[1], decodeURIComponent(m[2])) : other ? showTab(other[1]) : open(tabs[0]?.id ?? 'vps'))
+// Un agent peut modifier la sélection : on la relit régulièrement et au retour sur l'onglet.
+setInterval(() => { if (!document.hidden) refreshSelection() }, 5000)
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshSelection() })
+</script>
+</body>
+</html>

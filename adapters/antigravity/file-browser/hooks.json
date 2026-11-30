@@ -1,0 +1,11 @@
+{
+  "file-browser-context": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "{ [ -e \"${FB_STATE_DIR:-$HOME/.local/state/file-browser}/pending\" ] || grep -qs '\"source\"' \"${FB_STATE_DIR:-$HOME/.local/state/file-browser}/selection.json\"; } && exec node \"$HOME/.local/share/file-browser/core/context.mjs\" --agent antigravity || echo '{}'",
+        "timeout": 10
+      }
+    ]
+  }
+}
