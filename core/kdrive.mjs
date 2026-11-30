@@ -125,34 +125,39 @@ export const kdriveId = (cfg, where) => {
   return id
 }
 
-// Dossiers déjà vus (id → nom, parent) : sert au fil d'Ariane sans requête de plus.
+// Dossiers déjà vus (drive:id → nom, parent) : sert au fil d'Ariane sans requête de plus.
 const folders = new Map()
-const remember = x => { if (x.type === 'dir' || x.id) folders.set(String(x.id), { name: clean(x.name), parent: x.parent_id ? String(x.parent_id) : null }) }
+const remember = (cfg, x) => { if (x.type === 'dir' || x.id) folders.set(`${cfg.driveId}:${x.id}`, { name: clean(x.name), parent: x.parent_id ? String(x.parent_id) : null }) }
 
+// Fil d'Ariane jusqu'à la racine configurée (cfg.kdriveRoot : 1 = racine du drive, ou dossier de départ d'un
+// drive kDrive ajouté), libellée cfg.kdriveRootName. reached : faux si le dossier n'est pas sous cette racine.
 async function crumbsKdrive(cfg, id) {
   const root = String(cfg.kdriveRoot)
   const chain = []
   let cur = String(id)
-  for (let hops = 0; cur && hops < 12; hops++) {
-    let f = folders.get(cur)
+  for (let hops = 0; cur && hops < 32; hops++) {
+    if (cur === root) { chain.unshift({ label: cfg.kdriveRootName || 'kDrive', where: root }); return { chain, reached: true } }
+    if (Number(cur) <= 1) break // racine du drive, hors de la racine configurée
+    let f = folders.get(`${cfg.driveId}:${cur}`)
     if (!f) {
-      try { remember((await kdriveGet(cfg, `/3/drive/${cfg.driveId}/files/${cur}`)).data); f = folders.get(cur) } catch { break }
+      try { remember(cfg, (await kdriveGet(cfg, `/3/drive/${cfg.driveId}/files/${cur}`)).data); f = folders.get(`${cfg.driveId}:${cur}`) } catch { break }
     }
+    if (!f) break
     chain.unshift({ label: f.name, where: cur })
-    if (cur === root || !f.parent || Number(f.parent) <= 1) break
     cur = f.parent
   }
-  return chain
+  return { chain, reached: false }
 }
 
 // Listages gardés 30 s dans les processus qui durent : aller-retour entre dossiers sans attente.
 const seen = new Map()
 export async function listKdrive(cfg, where, { fresh = false } = {}) {
   const id = kdriveId(cfg, where)
-  const hit = seen.get(id)
+  const key = `${cfg.driveId}:${cfg.kdriveRoot}:${cfg.kdriveRootName}:${id}` // le fil d'Ariane dépend du drive et de sa racine
+  const hit = seen.get(key)
   if (!fresh && hit && Date.now() - hit.at < 30e3) return hit.value
   const value = await listKdriveNow(cfg, id)
-  seen.set(id, { at: Date.now(), value })
+  seen.set(key, { at: Date.now(), value })
   if (seen.size > 200) seen.delete(seen.keys().next().value)
   return value
 }
@@ -163,22 +168,25 @@ async function listKdriveNow(cfg, id) {
     kdriveGet(cfg, `/3/drive/${d}/files/${id}?with=path`),
     kdrivePaged(cfg, `/3/drive/${d}/files/${id}/files?order_by=name&order=asc&with=path`, 5000),
   ])
-  remember(info.data)
-  for (const x of page.items) if (x.type === 'dir') remember(x)
+  remember(cfg, info.data)
+  for (const x of page.items) if (x.type === 'dir') remember(cfg, x)
   if (info.data.type !== 'dir') throw new FbError('not_a_directory', `Ce n'est pas un dossier : ${clean(info.data.name)}`)
   const entries = page.items.map(x => kdriveEntry(cfg, x)).sort(byDirThenName)
-  const parentId = info.data.parent_id
+  const parentId = Number(info.data.parent_id) || 0
+  const { chain, reached } = await crumbsKdrive(cfg, id)
+  // Parent : tant qu'on n'est pas à la racine configurée. Hors de cette racine, jamais au-dessus des dossiers du drive.
+  const atRoot = id === String(cfg.kdriveRoot)
   return {
     source: 'kdrive', where: id, name: clean(info.data.name), path: clean(info.data.path),
-    crumbs: await crumbsKdrive(cfg, id),
-    parent: parentId && parentId > 1 && id !== String(cfg.kdriveRoot) ? String(parentId) : null,
+    crumbs: chain,
+    parent: !atRoot && parentId >= 1 && (reached || parentId > 1) ? String(parentId) : null,
     roots: [{ label: cfg.kdriveRootName, where: String(cfg.kdriveRoot) }], entries, truncated: page.truncated,
   }
 }
 
 export async function infoKdrive(cfg, where) {
   const info = await kdriveGet(cfg, `/3/drive/${cfg.driveId}/files/${kdriveId(cfg, where)}?with=path`)
-  remember(info.data)
+  remember(cfg, info.data)
   return kdriveEntry(cfg, info.data)
 }
 
@@ -203,7 +211,7 @@ export async function recentKdrive(cfg, limit = 10) {
 
 export async function favoritesKdrive(cfg, limit = 30) {
   const json = await kdriveGet(cfg, `/3/drive/${cfg.driveId}/files/favorites?limit=${limit}&with=path`)
-  for (const x of json.data) if (x.type === 'dir') remember(x)
+  for (const x of json.data) if (x.type === 'dir') remember(cfg, x)
   return json.data.map(x => kdriveEntry(cfg, x)).sort(byDirThenName)
 }
 
