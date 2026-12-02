@@ -206,6 +206,27 @@ test('restoreDelivery rejoint les éléments d\'un envoi passé', async () => {
   await assert.rejects(fb.restoreDelivery(cfg, '1999-01-01T00:00:00.000Z'), { code: 'not_found' })
 })
 
+test('restoreDelivery lie les éléments rejoints au workspace du panneau', async () => {
+  await fb.clearSelection()
+  await fb.addToSelection(cfg, [vps(files[5])])
+  const taken = await fb.takeSelection(cfg, 'Antigravity')
+  // Sélection vide (cible nulle) : la cible envoyée par le panneau est appliquée.
+  let sel = await fb.restoreDelivery(cfg, taken.delivery.at, { path: ws, name: 'workspace-a' })
+  assert.deepEqual(sel.target, { path: ws, name: 'workspace-a' })
+  assert.equal(fb.targetMatches(sel.target, other), false, 'un autre workspace ne prend pas l\'envoi rejoint')
+  // Sélection déjà liée à un autre workspace : la nouvelle cible remplace l'ancienne.
+  await fb.clearSelection()
+  await fb.addToSelection(cfg, [vps(files[7])], { target: { path: other, name: 'workspace-b' } })
+  sel = await fb.restoreDelivery(cfg, taken.delivery.at, { path: ws, name: 'workspace-a' })
+  assert.deepEqual(sel.target, { path: ws, name: 'workspace-a' })
+  // Sans cible fournie : comportement inchangé (la cible actuelle est gardée).
+  await fb.clearSelection()
+  await fb.addToSelection(cfg, [vps(files[7])], { target: { path: other, name: 'workspace-b' } })
+  sel = await fb.restoreDelivery(cfg, taken.delivery.at)
+  assert.deepEqual(sel.target, { path: other, name: 'workspace-b' })
+  await fb.clearSelection()
+})
+
 test('le marqueur « pending » existe si et seulement si quelque chose est joint', async () => {
   assert.equal(fb.PENDING_MARK, path.join(fb.STATE_DIR, 'pending'), 'chemin testé en shell par les hooks')
   await fb.clearSelection()

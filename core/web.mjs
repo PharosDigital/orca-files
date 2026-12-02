@@ -279,7 +279,7 @@ async function changeSelection(body) {
   else if (op === 'clear') await fb.clearSelection()
   else if (op === 'touch') await fb.touchSelection()
   else if (op === 'target') await fb.setTarget(body.target ?? null)
-  else if (op === 'restore') { const sel = await fb.restoreDelivery(cfg, body.at); fb.prefetch(cfg, sel.added) }
+  else if (op === 'restore') { const sel = await fb.restoreDelivery(cfg, body.at, body.target); fb.prefetch(cfg, sel.added) }
   else throw new fb.FbError('bad_op', 'Opération inconnue')
   return selectionView()
 }

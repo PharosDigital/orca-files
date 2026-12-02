@@ -254,11 +254,12 @@ export async function deliveries() {
 }
 
 // Rejoint les éléments d'un envoi passé (le dernier par défaut) : pour les envoyer aussi à un autre chat.
-export async function restoreDelivery(cfg, at) {
+// target : le workspace visé par le panneau, comme pour un ajout (absent : la cible actuelle est gardée).
+export async function restoreDelivery(cfg, at, target) {
   const list = await deliveries()
   const d = at ? list.find(x => x.at === at) : list[0]
   if (!d?.items?.length) throw new FbError('not_found', 'Aucun envoi à rejoindre')
-  return addToSelection(cfg, d.items.map(({ addedAt, ...it }) => it), { trusted: true })
+  return addToSelection(cfg, d.items.map(({ addedAt, ...it }) => it), { trusted: true, ...(target !== undefined ? { target } : {}) })
 }
 
 export const selectionHash = sel =>
